@@ -1,0 +1,38 @@
+const landlordSchema = new mongoose.Schema(
+    {
+        first_name: {
+            type: String,
+            required: true
+        },
+        last_name: {
+            type: String,
+            required: true
+        },
+        email: {
+            type: String,
+            required: true,
+            unique: true
+        },
+        phone: {
+            type: String,
+            required: true
+        },
+        buildings: [{
+            type: mongoose.Schema.Types.ObjectId,
+            ref: 'Building'
+        }],
+        profilePicture: {
+            type: Image,
+            required: false
+        },
+        password: {
+            type: String,
+            required: true
+        }
+    
+    }
+);
+
+const Landlord = mongoose.model('Landlord', landlordSchema);
+
+export default Landlord;
