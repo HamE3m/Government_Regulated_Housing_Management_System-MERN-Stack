@@ -23,8 +23,12 @@ const auditorSchema = new mongoose.Schema(
         profilePicture: {
             type: Image,
             required: false
+        },
+        nid: {
+            type: String,
+            required: true,
+            unique: true
         }
-
     }
 );
 

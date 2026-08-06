@@ -24,19 +24,27 @@ const tenantSchema = new mongoose.Schema(
         building: {
             type: mongoose.Schema.Types.ObjectId,
             ref: 'Building',
-            required: true
+            required: false,
+            default: null   
+        },
+        floor: {
+            type: Number,
+            required: false,
+            default: null
         },
         apartment: {
             type: mongoose.Schema.Types.ObjectId,
             ref: 'Apartment',
-            required: true
+            required: false,
+            default: null
         },
         profilePicture: {
             type: Image,
-            required: false
+            required: false,
+            default: null
         },
         nid: {
-            type: Image,
+            type: Number,
             required: true
         }
     }

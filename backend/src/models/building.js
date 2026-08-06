@@ -22,6 +22,14 @@ const buildingSchema = new mongoose.Schema(
             enum: ['pending', 'verified', 'rejected'],
             default: 'pending'
         },
+        rating: {
+            type: Number,
+            min: 0,
+            max: 5
+        },
+        reviews: [{
+            type: String
+        }],
         holdingNumber: {
             type: String,
             required: true

@@ -11,5 +11,3 @@ export const connectDB = async () => {
     }
 
 }
-
-//mongodb+srv://alnahid9835_db_user:Utpcvxd48CYsFcbu@cluster0.7pflqf6.mongodb.net/?appName=Cluster0

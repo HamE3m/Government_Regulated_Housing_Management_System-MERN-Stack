@@ -28,8 +28,12 @@ const landlordSchema = new mongoose.Schema(
         password: {
             type: String,
             required: true
+        },
+        nid: {
+            type: String,
+            required: true,
+            unique: true
         }
-    
     }
 );
 
