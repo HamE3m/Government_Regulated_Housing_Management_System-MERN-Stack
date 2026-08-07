@@ -1,4 +1,12 @@
-import {Box,Button,Flex,Heading,Text,VStack,HStack,} from "@chakra-ui/react";
+import {
+  Box,
+  Button,
+  Flex,
+  Heading,
+  HStack,
+  Text,
+  VStack,
+} from "@chakra-ui/react";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 
@@ -10,21 +18,24 @@ const AuditorDashboard = () => {
 
   useEffect(() => {
     const data = localStorage.getItem("auditor");
+
     if (!data) {
       navigate("/login");
       return;
     }
+
     setAuditor(JSON.parse(data));
     fetchPendingBuildings();
   }, [navigate]);
-
 
   const fetchPendingBuildings = async () => {
     try {
       const response = await fetch(
         "http://localhost:5001/api/auditors/pending_buildings"
       );
+
       const data = await response.json();
+
       if (data.success) {
         setPendingBuildings(data.buildings);
       }
@@ -33,32 +44,35 @@ const AuditorDashboard = () => {
     }
   };
 
-
-const updateVerification = async (buildingId, status) => {
-  try {
-    const response = await fetch(`http://localhost:5001/api/auditors/verify_building/${buildingId}`,
-      {
-      method: "PUT",
-      headers: {"Content-Type": "application/json",},
-      body: JSON.stringify({status,}),
-      });
-
-    const data = await response.json();
-      if (data.success) {
-        setPendingBuildings((prevBuildings) =>
-          prevBuildings.filter((building) => building._id !== buildingId)
-          );
-        alert("Verification updated successfully!");
-        } else {
-        alert(data.message);
+  const updateVerification = async (buildingId, status) => {
+    try {
+      const response = await fetch(
+        `http://localhost:5001/api/auditors/verify_building/${buildingId}`,
+        {
+          method: "PUT",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ status }),
         }
+      );
 
-  } catch (error) {
-    console.log(error);
-    alert("Something went wrong.");
+      const data = await response.json();
+
+      if (data.success) {
+        setPendingBuildings((prev) =>
+          prev.filter((b) => b._id !== buildingId)
+        );
+
+        alert("Verification updated successfully!");
+      } else {
+        alert(data.message);
+      }
+    } catch (error) {
+      console.log(error);
+      alert("Something went wrong.");
     }
-};
-
+  };
 
   const logout = () => {
     localStorage.removeItem("auditor");
@@ -66,135 +80,276 @@ const updateVerification = async (buildingId, status) => {
   };
 
   if (!auditor) return null;
+
   return (
+  <Box bg="gray.100" minH="100vh">
+
+    {/* Header */}
+
     <Flex
-      direction="column"
-      bg="gray.100"
-      minH="100vh"
-      p={8}
-      gap={8}
+      bg="blue.900"
+      color="white"
+      justify="space-between"
       align="center"
+      px={10}
+      py={5}
+      boxShadow="md"
     >
+      <Heading size="lg">
+        Auditor Dashboard
+      </Heading>
+
+      <Button
+        colorPalette="red"
+        onClick={logout}
+      >
+        Logout
+      </Button>
+    </Flex>
+
+    <Box maxW="1400px" mx="auto" p={8}>
+
+      {/* ================= Auditor Profile ================= */}
+
       <Box
         bg="white"
         p={8}
-        borderRadius="lg"
+        borderRadius="xl"
         boxShadow="lg"
-        w="700px"
+        mb={8}
       >
-        <Heading mb={6}>Auditor Profile</Heading>
-        <VStack align="start" gap={3}>
-          <Text>
-            <strong>Name:</strong>{" "}
-            {auditor.first_name} {auditor.last_name}
-          </Text>
+        <Heading
+          size="md"
+          color="blue.900"
+          mb={6}
+        >
+          Auditor Profile
+        </Heading>
 
-          <Text>
-            <strong>Email:</strong> {auditor.email}
-          </Text>
+        <Flex
+          wrap="wrap"
+          justify="space-between"
+          gap={6}
+        >
+          <Box>
+            <Text color="gray.500">
+              Name
+            </Text>
 
-          <Text>
-            <strong>Phone:</strong> {auditor.phone}
-          </Text>
+            <Text
+              fontWeight="bold"
+              fontSize="lg"
+            >
+              {auditor.first_name} {auditor.last_name}
+            </Text>
+          </Box>
 
-          <Text>
-            <strong>NID:</strong> {auditor.nid}
-          </Text>
-          <Button
-            mt={5}
-            colorScheme="red"
-            onClick={logout}
-          >
-            Logout
-          </Button>
-        </VStack>
+          <Box>
+            <Text color="gray.500">
+              Email
+            </Text>
+
+            <Text fontSize="lg">
+              {auditor.email}
+            </Text>
+          </Box>
+
+          <Box>
+            <Text color="gray.500">
+              Phone
+            </Text>
+
+            <Text fontSize="lg">
+              {auditor.phone}
+            </Text>
+          </Box>
+
+          <Box>
+            <Text color="gray.500">
+              NID
+            </Text>
+
+            <Text fontSize="lg">
+              {auditor.nid}
+            </Text>
+          </Box>
+        </Flex>
       </Box>
-      <Box
-        bg="white"
-        p={8}
-        borderRadius="lg"
-        boxShadow="lg"
-        w="900px"
+
+      {/* ================= Pending Requests ================= */}
+
+      <Heading
+        color="blue.900"
+        mb={2}
       >
-        <Heading mb={6}>Pending Building Verifications</Heading>
-        {pendingBuildings.length === 0 ? (
-          <Text>No buildings pending verification.</Text>
-        ) : (
-          pendingBuildings.map((building) => (
-            <Box
-              key={building._id}
-              border="1px solid #ddd"
-              borderRadius="10px"
-              p={5}
+        Pending Building Verifications
+      </Heading>
+
+      <Text
+        color="gray.600"
+        mb={6}
+      >
+        Buildings waiting for approval.
+      </Text>
+
+      {pendingBuildings.length === 0 ? (
+        <Box
+          bg="white"
+          p={8}
+          borderRadius="xl"
+          boxShadow="md"
+        >
+          <Text>No pending requests.</Text>
+        </Box>
+      ) : (
+        pendingBuildings.map((building) => (
+          <Box
+            key={building._id}
+            bg="white"
+            borderRadius="xl"
+            boxShadow="lg"
+            p={6}
+            mb={6}
+            borderLeft="6px solid"
+            borderColor="orange.400"
+          >
+            <Flex
+              justify="space-between"
+              align="center"
               mb={5}
             >
-              <Heading size="md" mb={3}>
+              <Heading
+                size="md"
+                color="blue.900"
+              >
                 {building.name}
               </Heading>
-              <Text>
-                <strong>Address:</strong> {building.address}
-              </Text>
-              <Text>
-                <strong>Holding Number:</strong>{" "}
-                {building.holdingNumber}
-              </Text>
-              <Text>
-                <strong>Total Apartments:</strong>{" "}
-                {building.total_apartments}
-              </Text>
-              <Text>
-                <strong>Status:</strong>{" "}
-                {building.verificationStatus}
-              </Text>
-              {building.owner && (
-                <Text>
-                  <strong>Owner:</strong>{" "}
-                  {building.owner.first_name}{" "}
-                  {building.owner.last_name}
+
+              <Box
+                bg="orange.100"
+                color="orange.700"
+                px={4}
+                py={1}
+                borderRadius="full"
+                fontWeight="bold"
+              >
+                Pending
+              </Box>
+            </Flex>
+
+            <Flex
+              wrap="wrap"
+              gap={8}
+              mb={6}
+            >
+              <Box>
+                <Text
+                  color="gray.500"
+                  fontSize="sm"
+                >
+                  Address
                 </Text>
-              )}
-              <HStack mt={5} gap={3}>
-                {building.legalDocument ? (
-                  <Button
-                    colorScheme="blue"
-                    onClick={() =>window.open(`http://localhost:5001/uploads/${building.legalDocument}`,"_blank")}
+
+                <Text>{building.address}</Text>
+              </Box>
+
+              <Box>
+                <Text
+                  color="gray.500"
+                  fontSize="sm"
+                >
+                  Holding Number
+                </Text>
+
+                <Text>
+                  {building.holdingNumber}
+                </Text>
+              </Box>
+
+              <Box>
+                <Text
+                  color="gray.500"
+                  fontSize="sm"
+                >
+                  Apartments
+                </Text>
+
+                <Text>
+                  {building.total_apartments}
+                </Text>
+              </Box>
+
+              {building.owner && (
+                <Box>
+                  <Text
+                    color="gray.500"
+                    fontSize="sm"
                   >
-                    View Document
-                  </Button>
-                ) : (
-                  <Button isDisabled>
-                    No Document
-                  </Button>
-                )}
+                    Owner
+                  </Text>
+
+                  <Text>
+                    {building.owner.first_name}{" "}
+                    {building.owner.last_name}
+                  </Text>
+                </Box>
+              )}
+            </Flex>
+
+            <HStack gap={4} flexWrap="wrap">
+
+              {building.legalDocument ? (
                 <Button
-                  colorScheme="green"
+                  colorPalette="blue"
                   onClick={() =>
-                    updateVerification(
-                      building._id,
-                      "verified"
+                    window.open(
+                      `http://localhost:5001/uploads/${building.legalDocument}`,
+                      "_blank"
                     )
                   }
                 >
-                  Verify
+                  View Document
                 </Button>
-                <Button
-                  colorScheme="red"
-                  onClick={() =>
-                    updateVerification(
-                      building._id,
-                      "rejected"
-                    )
-                  }
-                >
-                  Reject
+              ) : (
+                <Button isDisabled>
+                  No Document
                 </Button>
-              </HStack>
-            </Box>
-          ))
-        )}
-      </Box>
-    </Flex>
-  );
+              )}
+
+              <Button
+                colorPalette="green"
+                onClick={() =>
+                  updateVerification(
+                    building._id,
+                    "verified"
+                  )
+                }
+              >
+                Verify
+              </Button>
+
+              <Button
+                colorPalette="red"
+                onClick={() =>
+                  updateVerification(
+                    building._id,
+                    "rejected"
+                  )
+                }
+              >
+                Reject
+              </Button>
+
+            </HStack>
+
+          </Box>
+        ))
+      )}
+
+    </Box>
+
+  </Box>
+);
 };
 
 export default AuditorDashboard;

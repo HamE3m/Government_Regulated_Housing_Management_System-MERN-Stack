@@ -1,57 +1,67 @@
-
-import { useState } from 'react'
-import {Box,Button,Flex,Heading,Input,Link,SimpleGrid,Text,VStack,} from '@chakra-ui/react'
-import { Link as RouterLink, useNavigate } from 'react-router'
-import toast, { Toaster } from 'react-hot-toast'
-
+import { useState } from "react";
+import {
+  Box,
+  Button,
+  Flex,
+  Heading,
+  Input,
+  Link,
+  SimpleGrid,
+  Text,
+  VStack,
+} from "@chakra-ui/react";
+import { Link as RouterLink, useNavigate } from "react-router";
+import toast, { Toaster } from "react-hot-toast";
 
 const Signup = () => {
-  const navigate = useNavigate()
+  const navigate = useNavigate();
 
   const [formData, setFormData] = useState({
-    accountType: 'tenant',
-    first_name: '',
-    last_name: '',
-    nid: '',
-    phone: '',
-    email: '',
-    password: '',
-    confirmPassword: '',
-  })
-
+    accountType: "tenant",
+    first_name: "",
+    last_name: "",
+    nid: "",
+    phone: "",
+    email: "",
+    password: "",
+    confirmPassword: "",
+  });
 
   const handleInputChange = (event) => {
-    const { name, value } = event.target
+    const { name, value } = event.target;
 
     setFormData((prevData) => ({
       ...prevData,
       [name]: value,
-    }))
-  }
-
+    }));
+  };
 
   const handleSubmit = async (event) => {
-    event.preventDefault()
+    event.preventDefault();
+
     if (formData.password !== formData.confirmPassword) {
-      toast.error('Passwords do not match.')
-      return
+      toast.error("Passwords do not match.");
+      return;
     }
+
     if (formData.nid.length !== 10) {
-      toast.error('NID must be exactly 10 digits.')
-      return
+      toast.error("NID must be exactly 10 digits.");
+      return;
     }
-    // API endpoints for each account type
+
     const apiEndpoints = {
-      tenant: 'http://localhost:5001/api/tenants',
-      landlord: 'http://localhost:5001/api/landlords',
-      auditor: 'http://localhost:5001/api/auditors',
-    }
-    const endpoint = apiEndpoints[formData.accountType]
+      tenant: "http://localhost:5001/api/tenants",
+      landlord: "http://localhost:5001/api/landlords",
+      auditor: "http://localhost:5001/api/auditors",
+    };
+
+    const endpoint = apiEndpoints[formData.accountType];
+
     try {
       const response = await fetch(endpoint, {
-        method: 'POST',
+        method: "POST",
         headers: {
-          'Content-Type': 'application/json',
+          "Content-Type": "application/json",
         },
         body: JSON.stringify({
           first_name: formData.first_name,
@@ -61,201 +71,296 @@ const Signup = () => {
           email: formData.email,
           password: formData.password,
         }),
-      })
+      });
 
-      const data = await response.json()
+      const data = await response.json();
 
       if (response.ok && data.success) {
-        toast.success('Account created successfully!')
+        toast.success("Account created successfully!");
+
         setTimeout(() => {
-          navigate('/login')
-        }, 1000)
+          navigate("/login");
+        }, 1000);
       } else {
-        toast.error(data.message || 'Unable to create account.')
+        toast.error(data.message || "Unable to create account.");
       }
     } catch (error) {
-      console.error('Error during signup:', error)
-      toast.error(error.message || 'An error occurred while signing up. Please try again.')
+      console.error(error);
+
+      toast.error(
+        error.message ||
+          "An error occurred while signing up."
+      );
     }
-  }
+  };
 
   return (
     <>
-      <Toaster position="top-right" />
+      <Toaster position="top-center" />
+
       <Flex
         minH="100vh"
         align="center"
         justify="center"
-        bg="gray.50"
-        p={4}
+        bgGradient="linear(to-br, blue.900, blue.700)"
+        p={6}
       >
         <Box
-          w="full"
-          maxW="600px"
           bg="white"
-          p={8}
-          borderRadius="lg"
-          boxShadow="md"
+          w="100%"
+          maxW="700px"
+          p={10}
+          borderRadius="2xl"
+          boxShadow="2xl"
         >
-          <VStack spacing={6} align="stretch">
-            <Heading textAlign="center">
-              Create Your Account
-            </Heading>
+          <VStack spacing={7} align="stretch">
+            <Box textAlign="center">
+              <Heading
+                color="blue.900"
+                size="xl"
+                mb={2}
+              >
+                Housing Management System
+              </Heading>
+
+              <Text color="gray.600">
+                Register a New Account
+              </Text>
+            </Box>
+
             <form onSubmit={handleSubmit}>
               <VStack spacing={5} align="stretch">
+                {/* Account Type */}
+
                 <Box>
-                  <Text mb={2} fontWeight="medium">
+                  <Text
+                    mb={2}
+                    fontWeight="semibold"
+                    color="gray.700"
+                  >
                     Account Type
                   </Text>
+
                   <Box
                     as="select"
                     name="accountType"
                     value={formData.accountType}
                     onChange={handleInputChange}
-                    w="full"
-                    h="40px"
-                    px={3}
-                    borderWidth="1px"
+                    w="100%"
+                    h="48px"
+                    px={4}
+                    border="1px solid"
                     borderColor="gray.300"
                     borderRadius="md"
                     bg="white"
-                    required
                   >
                     <option value="tenant">
                       Tenant
                     </option>
+
                     <option value="landlord">
                       Landlord
                     </option>
+
                     <option value="auditor">
                       Auditor
                     </option>
                   </Box>
                 </Box>
+
+                {/* Name */}
+
                 <SimpleGrid
                   columns={{ base: 1, md: 2 }}
-                  spacing={4}
+                  spacing={5}
                 >
                   <Box>
-                    <Text mb={2} fontWeight="medium">
-                      First name
+                    <Text
+                      mb={2}
+                      fontWeight="semibold"
+                      color="gray.700"
+                    >
+                      First Name
                     </Text>
+
                     <Input
-                      type="text"
                       name="first_name"
-                      placeholder="First name"
                       value={formData.first_name}
                       onChange={handleInputChange}
+                      placeholder="First Name"
+                      focusBorderColor="blue.700"
+                      size="lg"
                       required
                     />
                   </Box>
+
                   <Box>
-                    <Text mb={2} fontWeight="medium">
-                      Last name
+                    <Text
+                      mb={2}
+                      fontWeight="semibold"
+                      color="gray.700"
+                    >
+                      Last Name
                     </Text>
+
                     <Input
-                      type="text"
                       name="last_name"
-                      placeholder="Last name"
                       value={formData.last_name}
                       onChange={handleInputChange}
+                      placeholder="Last Name"
+                      focusBorderColor="blue.700"
+                      size="lg"
                       required
                     />
                   </Box>
                 </SimpleGrid>
+
+                {/* NID & Phone */}
+
+                <SimpleGrid
+                  columns={{ base: 1, md: 2 }}
+                  spacing={5}
+                >
+                  <Box>
+                    <Text
+                      mb={2}
+                      fontWeight="semibold"
+                      color="gray.700"
+                    >
+                      NID
+                    </Text>
+
+                    <Input
+                      name="nid"
+                      value={formData.nid}
+                      onChange={handleInputChange}
+                      placeholder="10-digit NID"
+                      focusBorderColor="blue.700"
+                      size="lg"
+                      required
+                    />
+                  </Box>
+
+                  <Box>
+                    <Text
+                      mb={2}
+                      fontWeight="semibold"
+                      color="gray.700"
+                    >
+                      Phone Number
+                    </Text>
+
+                    <Input
+                      name="phone"
+                      value={formData.phone}
+                      onChange={handleInputChange}
+                      placeholder="Phone Number"
+                      focusBorderColor="blue.700"
+                      size="lg"
+                      required
+                    />
+                  </Box>
+                </SimpleGrid>
+
+                {/* Email */}
+
                 <Box>
-                  <Text mb={2} fontWeight="medium">
-                    NID
-                  </Text>
-                  <Input
-                    type="text"
-                    name="nid"
-                    placeholder="10-digit NID"
-                    value={formData.nid}
-                    onChange={handleInputChange}
-                    inputMode="numeric"
-                    maxLength={10}
-                    pattern="[0-9]{10}"
-                    required
-                  />
-                </Box>
-                <Box>
-                  <Text mb={2} fontWeight="medium">
-                    Phone number
-                  </Text>
-                  <Input
-                    type="tel"
-                    name="phone"
-                    placeholder="Phone number"
-                    value={formData.phone}
-                    onChange={handleInputChange}
-                    required
-                  />
-                </Box>
-                <Box>
-                  <Text mb={2} fontWeight="medium">
+                  <Text
+                    mb={2}
+                    fontWeight="semibold"
+                    color="gray.700"
+                  >
                     Email
                   </Text>
+
                   <Input
                     type="email"
                     name="email"
-                    placeholder="you@example.com"
                     value={formData.email}
                     onChange={handleInputChange}
+                    placeholder="Email Address"
+                    focusBorderColor="blue.700"
+                    size="lg"
                     required
                   />
                 </Box>
+
+                {/* Password */}
+
                 <SimpleGrid
                   columns={{ base: 1, md: 2 }}
-                  spacing={4}
+                  spacing={5}
                 >
                   <Box>
-                    <Text mb={2} fontWeight="medium">
+                    <Text
+                      mb={2}
+                      fontWeight="semibold"
+                      color="gray.700"
+                    >
                       Password
                     </Text>
+
                     <Input
                       type="password"
                       name="password"
-                      placeholder="Create a password"
                       value={formData.password}
                       onChange={handleInputChange}
+                      placeholder="Password"
+                      focusBorderColor="blue.700"
+                      size="lg"
                       required
                     />
                   </Box>
+
                   <Box>
-                    <Text mb={2} fontWeight="medium">
-                      Confirm password
+                    <Text
+                      mb={2}
+                      fontWeight="semibold"
+                      color="gray.700"
+                    >
+                      Confirm Password
                     </Text>
+
                     <Input
                       type="password"
                       name="confirmPassword"
-                      placeholder="Confirm your password"
                       value={formData.confirmPassword}
                       onChange={handleInputChange}
+                      placeholder="Confirm Password"
+                      focusBorderColor="blue.700"
+                      size="lg"
                       required
                     />
                   </Box>
                 </SimpleGrid>
+
+                {/* Button */}
+
                 <Button
                   type="submit"
-                  colorScheme="teal"
+                  bg="blue.900"
+                  color="white"
                   size="lg"
-                  w="full"
+                  mt={3}
+                  _hover={{
+                    bg: "blue.800",
+                  }}
                 >
                   Create Account
                 </Button>
+
                 <Text
                   textAlign="center"
-                  fontSize="sm"
                   color="gray.600"
                 >
-                  Already have an account?{' '}
+                  Already have an account?{" "}
                   <Link
                     as={RouterLink}
                     to="/login"
-                    color="teal.600"
+                    color="blue.700"
+                    fontWeight="bold"
                   >
-                    Log in
+                    Login
                   </Link>
                 </Text>
               </VStack>
@@ -264,8 +369,7 @@ const Signup = () => {
         </Box>
       </Flex>
     </>
-  )
-}
+  );
+};
 
-export default Signup
-
+export default Signup;
