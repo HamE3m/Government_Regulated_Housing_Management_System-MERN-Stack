@@ -4,107 +4,214 @@ import {
   Button,
   Flex,
   Heading,
-  Link,
   Input,
+  Link,
   Text,
   VStack,
 } from '@chakra-ui/react'
-import { Link as RouterLink } from 'react-router'
+import {
+  Link as RouterLink,
+  useNavigate,
+} from 'react-router'
+import toast, { Toaster } from 'react-hot-toast'
 
 const Login = () => {
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
-  const [role, setRole] = useState('tenant')
+  const navigate = useNavigate()
 
-  const handleSubmit = (event) => {
+  const [formData, setFormData] = useState({
+    email: '',
+    password: '',
+    role: 'tenant',
+  })
+
+  const handleInputChange = (event) => {
+    const { name, value } = event.target
+
+    setFormData((prevData) => ({
+      ...prevData,
+      [name]: value,
+    }))
+  }
+
+  const handleSubmit = async (event) => {
     event.preventDefault()
-    // Placeholder action until backend auth is connected.
-    console.log('Login attempt:', { email, password, role })
+
+    const apiEndpoints = {
+      tenant: 'http://localhost:5001/api/tenants/login',
+      landlord: 'http://localhost:5001/api/landlords/login',
+      auditor: 'http://localhost:5001/api/auditors/login',
+    }
+
+    const endpoint = apiEndpoints[formData.role]
+
+    try {
+      const response = await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          email: formData.email,
+          password: formData.password,
+        }),
+      })
+
+      const data = await response.json()
+
+      if (response.ok && data.success) {
+        toast.success('Login successful!')
+
+        // Redirect based on account type
+        setTimeout(() => {
+          if (formData.role === 'tenant') {
+            navigate('/TenantDashboard')
+          } else if (formData.role === 'landlord') {
+            navigate('/LandlordDashboard')
+          } else if (formData.role === 'auditor') {
+            navigate('/AuditorDashboard')
+          }
+        }, 500)
+      } else {
+        toast.error(
+          data.message || 'Invalid email or password.'
+        )
+      }
+    } catch (error) {
+      console.error('Error during login:', error)
+
+      toast.error(
+        error.message ||
+          'An error occurred while logging in. Please try again.'
+      )
+    }
   }
 
   return (
-    <Flex
-      minH="100vh"
-      align="center"
-      justify="center"
-      bgGradient="linear(to-br, teal.50, blue.50)"
-      px={4}
-    >
-      <Box
-        as="form"
-        onSubmit={handleSubmit}
-        w="full"
-        maxW="420px"
-        bg="white"
-        borderRadius="xl"
-        boxShadow="xl"
-        p={8}
+    <>
+      <Toaster position="top-right" />
+
+      <Flex
+        minH="100vh"
+        align="center"
+        justify="center"
+        bg="gray.50"
+        p={4}
       >
-        <VStack spacing={5} align="stretch">
-          <Heading size="lg" textAlign="center" color="teal.600">
-            Login To Your Account
-          </Heading>
+        <Box
+          w="full"
+          maxW="450px"
+          bg="white"
+          p={8}
+          borderRadius="lg"
+          boxShadow="md"
+        >
+          <VStack spacing={6} align="stretch">
+            <Heading textAlign="center">
+              Login To Your Account
+            </Heading>
 
-          <Box>
-            <Text mb={2} fontWeight="medium">
-              Email
-            </Text>
-            <Input
-              type="email"
-              placeholder="you@example.com"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              required
-            />
-          </Box>
+            <form onSubmit={handleSubmit}>
+              <VStack spacing={5} align="stretch">
 
-          <Box>
-            <Text mb={2} fontWeight="medium">
-              Login as
-            </Text>
-            <Box
-              as="select"
-              w="full"
-              h="10"
-              px={3}
-              borderWidth="1px"
-              borderColor="gray.300"
-              borderRadius="md"
-              value={role}
-              onChange={(event) => setRole(event.target.value)}
-            >
-              <option value="tenant">Tenant</option>
-              <option value="landlord">Landlord</option>
-              <option value="auditor">Auditor</option>
-            </Box>
-          </Box>
+                {/* Email */}
+                <Box>
+                  <Text mb={2} fontWeight="medium">
+                    Email
+                  </Text>
 
-          <Box>
-            <Text mb={2} fontWeight="medium">
-              Password
-            </Text>
-            <Input
-              type="password"
-              placeholder="Enter your password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              required
-            />
-          </Box>
+                  <Input
+                    type="email"
+                    name="email"
+                    placeholder="you@example.com"
+                    value={formData.email}
+                    onChange={handleInputChange}
+                    required
+                  />
+                </Box>
 
-          <Button type="submit" colorScheme="teal" size="lg" w="full">
-            Log In
-          </Button>
+                {/* Login As */}
+                <Box>
+                  <Text mb={2} fontWeight="medium">
+                    Login as
+                  </Text>
 
-          <Text textAlign="center" fontSize="sm" color="gray.600">
-            Don&apos;t have an account?{' '}
-            <Link as={RouterLink} to="/signup" color="teal.600">
-              Sign up
-            </Link>
-          </Text>
-        </VStack>
-      </Box>
-    </Flex>
+                  <Box
+                    as="select"
+                    name="role"
+                    value={formData.role}
+                    onChange={handleInputChange}
+                    w="full"
+                    h="40px"
+                    px={3}
+                    borderWidth="1px"
+                    borderColor="gray.300"
+                    borderRadius="md"
+                    bg="white"
+                    required
+                  >
+                    <option value="tenant">
+                      Tenant
+                    </option>
+
+                    <option value="landlord">
+                      Landlord
+                    </option>
+
+                    <option value="auditor">
+                      Auditor
+                    </option>
+                  </Box>
+                </Box>
+
+                {/* Password */}
+                <Box>
+                  <Text mb={2} fontWeight="medium">
+                    Password
+                  </Text>
+
+                  <Input
+                    type="password"
+                    name="password"
+                    placeholder="Enter your password"
+                    value={formData.password}
+                    onChange={handleInputChange}
+                    required
+                  />
+                </Box>
+
+                {/* Login Button */}
+                <Button
+                  type="submit"
+                  colorScheme="teal"
+                  size="lg"
+                  w="full"
+                >
+                  Log In
+                </Button>
+
+                {/* Signup Link */}
+                <Text
+                  textAlign="center"
+                  fontSize="sm"
+                  color="gray.600"
+                >
+                  Don&apos;t have an account?{' '}
+
+                  <Link
+                    as={RouterLink}
+                    to="/signup"
+                    color="teal.600"
+                  >
+                    Sign up
+                  </Link>
+                </Text>
+
+              </VStack>
+            </form>
+          </VStack>
+        </Box>
+      </Flex>
+    </>
   )
 }
 

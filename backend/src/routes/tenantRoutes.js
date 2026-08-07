@@ -1,11 +1,11 @@
 import express from "express";
-import { getTenant, createTenant } from "../controllers/tenantController.js";
+import { gettenant, createtenant, logintenant} from "../controllers/tenantController.js";
 
 const router = express.Router();
 
-router.get("/", getTenant);
-router.post("/", createTenant);
-//router.post('/login', loginTenant);
-//router.put('/:id', updateTenant);
+router.get("/", gettenant);
+router.post("/", createtenant);
+router.post('/login', logintenant);
+//router.put('/:id', updatetenant);
 
 export default router;

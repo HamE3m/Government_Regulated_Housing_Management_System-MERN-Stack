@@ -1,3 +1,4 @@
+
 import { useState } from 'react'
 import {
   Box,
@@ -17,6 +18,7 @@ const Signup = () => {
   const navigate = useNavigate()
 
   const [formData, setFormData] = useState({
+    accountType: 'tenant',
     first_name: '',
     last_name: '',
     nid: '',
@@ -50,24 +52,30 @@ const Signup = () => {
       return
     }
 
+    // API endpoints for each account type
+    const apiEndpoints = {
+      tenant: 'http://localhost:5001/api/tenants',
+      landlord: 'http://localhost:5001/api/landlords',
+      auditor: 'http://localhost:5001/api/auditors',
+    }
+
+    const endpoint = apiEndpoints[formData.accountType]
+
     try {
-      const response = await fetch(
-        'http://localhost:5001/api/auditors',
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            first_name: formData.first_name,
-            last_name: formData.last_name,
-            nid: formData.nid,
-            phone: formData.phone,
-            email: formData.email,
-            password: formData.password,
-          }),
-        }
-      )
+      const response = await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          first_name: formData.first_name,
+          last_name: formData.last_name,
+          nid: formData.nid,
+          phone: formData.phone,
+          email: formData.email,
+          password: formData.password,
+        }),
+      })
 
       const data = await response.json()
 
@@ -78,7 +86,9 @@ const Signup = () => {
           navigate('/login')
         }, 1000)
       } else {
-        toast.error(data.message || 'Unable to create account.')
+        toast.error(
+          data.message || 'Unable to create account.'
+        )
       }
     } catch (error) {
       console.error('Error during signup:', error)
@@ -116,6 +126,41 @@ const Signup = () => {
 
             <form onSubmit={handleSubmit}>
               <VStack spacing={5} align="stretch">
+
+                {/* Account Type */}
+                <Box>
+                  <Text mb={2} fontWeight="medium">
+                    Account Type
+                  </Text>
+
+                  <Box
+                    as="select"
+                    name="accountType"
+                    value={formData.accountType}
+                    onChange={handleInputChange}
+                    w="full"
+                    h="40px"
+                    px={3}
+                    borderWidth="1px"
+                    borderColor="gray.300"
+                    borderRadius="md"
+                    bg="white"
+                    required
+                  >
+                    <option value="tenant">
+                      Tenant
+                    </option>
+
+                    <option value="landlord">
+                      Landlord
+                    </option>
+
+                    <option value="auditor">
+                      Auditor
+                    </option>
+                  </Box>
+                </Box>
+
                 {/* First Name & Last Name */}
                 <SimpleGrid
                   columns={{ base: 1, md: 2 }}
@@ -171,7 +216,7 @@ const Signup = () => {
                   />
                 </Box>
 
-                {/* Phone */}
+                {/* Phone Number */}
                 <Box>
                   <Text mb={2} fontWeight="medium">
                     Phone number
@@ -256,6 +301,7 @@ const Signup = () => {
                   color="gray.600"
                 >
                   Already have an account?{' '}
+
                   <Link
                     as={RouterLink}
                     to="/login"
@@ -264,6 +310,7 @@ const Signup = () => {
                     Log in
                   </Link>
                 </Text>
+
               </VStack>
             </form>
           </VStack>
@@ -274,3 +321,4 @@ const Signup = () => {
 }
 
 export default Signup
+
