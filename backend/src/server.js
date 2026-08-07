@@ -1,8 +1,14 @@
 import dns from 'dns';
 dns.setServers(['8.8.8.8', '8.8.4.4']); //MondgoDB Atlas DNS resolution issue fix
 import express from 'express';
+import cors from 'cors';
 import noteRoutes from './routes/noteRoutes.js';
 import auditorRoutes from './routes/auditorRoutes.js';
+import buildingRoutes from './routes/buildingRoutes.js';
+import apartmentRoutes from './routes/apartmentRoutes.js';
+import landlordRoutes from './routes/landlordRoutes.js';
+import tenantRoutes from './routes/tenantRoutes.js';
+
 import {connectDB} from './config/db.js';
 import dotenv from 'dotenv';
 
@@ -13,9 +19,14 @@ dotenv.config();
 const app = express();
 const PORT = process.env.PORT || 5001
 
+app.use(cors())
 app.use(express.json());
 app.use("/api/notes", noteRoutes);
 app.use("/api/auditors", auditorRoutes);
+app.use("/api/buildings", buildingRoutes);
+app.use("/api/apartments", apartmentRoutes);
+app.use("/api/landlords", landlordRoutes);
+app.use("/api/tenants", tenantRoutes);
 
 connectDB().then(() => {
     app.listen(PORT, () => {

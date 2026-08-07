@@ -1,5 +1,5 @@
 import express from 'express';
-import { getAuditor,createAuditor } from '../controllers/auditorController.js';
+import { getAuditor, createAuditor } from '../controllers/auditorController.js';
 
 const router = express.Router();
 

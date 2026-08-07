@@ -37,7 +37,7 @@ const buildingSchema = new mongoose.Schema(
             required: true
         },
         legalDocument: {
-            type: Image,
+            type: String,
             required: true
         }
         // Add documentation for the building, such as ownership documents, permits, etc.

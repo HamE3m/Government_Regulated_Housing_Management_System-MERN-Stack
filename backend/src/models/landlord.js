@@ -24,7 +24,7 @@ const landlordSchema = new mongoose.Schema(
             ref: 'Building'
         }],
         profilePicture: {
-            type: Image,
+            type: String,
             required: false
         },
         password: {

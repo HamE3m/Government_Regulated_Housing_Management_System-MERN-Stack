@@ -11,7 +11,6 @@ createRoot(document.getElementById('root')).render(
     <ChakraProvider value={defaultSystem}>
       <BrowserRouter>
         <App />
-        <Toaster position="top-right" />
       </BrowserRouter>
     </ChakraProvider>
   </StrictMode>,
