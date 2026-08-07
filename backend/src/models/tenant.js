@@ -29,11 +29,6 @@ const tenantSchema = new mongoose.Schema(
             required: false,
             default: null   
         },
-        floor: {
-            type: Number,
-            required: false,
-            default: null
-        },
         apartment: {
             type: mongoose.Schema.Types.ObjectId,
             ref: 'Apartment',

@@ -30,7 +30,9 @@ export async function createtenant(req, res) {
 export async function logintenant(req, res) {
     try {
         const { email, password } = req.body;
-        const tenant = await Tenant.findOne({ email });
+        const tenant = await Tenant.findOne({ email })
+            .populate("building")
+            .populate("apartment");
         if (!tenant) {
             return res.status(400).json({ success: false, message: 'Invalid credentials' });
         }
@@ -38,16 +40,19 @@ export async function logintenant(req, res) {
         if (!isMatch) {
             return res.status(400).json({ success: false, message: 'Invalid credentials' });
         }
-        res.status(200).json({
-            success: true,
-            tenant: {
-                _id: tenant._id,
-                first_name: tenant.first_name,
-                last_name: tenant.last_name,
-                email: tenant.email,
-                phone: tenant.phone
-                }
-        });
+res.status(200).json({
+    success: true,
+    tenant: {
+        _id: tenant._id,
+        first_name: tenant.first_name,
+        last_name: tenant.last_name,
+        email: tenant.email,
+        phone: tenant.phone,
+        nid: tenant.nid,
+        building: tenant.building,
+        apartment: tenant.apartment
+    }
+});
 
     } catch (error) {
         res.status(500).json({ success: false, message: 'Server error' });

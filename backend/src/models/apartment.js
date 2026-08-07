@@ -18,7 +18,7 @@ const apartmentSchema = new mongoose.Schema(
         owner: {
             type: mongoose.Schema.Types.ObjectId,
             ref: 'Landlord',
-            required: true
+            required: false
         },
         tenant: {
             type: mongoose.Schema.Types.ObjectId,
