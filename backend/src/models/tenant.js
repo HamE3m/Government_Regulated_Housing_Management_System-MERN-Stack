@@ -1,3 +1,5 @@
+import mongoose from 'mongoose';
+
 const tenantSchema = new mongoose.Schema(
     {
         first_name: {
@@ -39,7 +41,7 @@ const tenantSchema = new mongoose.Schema(
             default: null
         },
         profilePicture: {
-            type: Image,
+            type: String,
             required: false,
             default: null
         },

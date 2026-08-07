@@ -1,3 +1,5 @@
+import mongoose from 'mongoose';
+
 const landlordSchema = new mongoose.Schema(
     {
         first_name: {

@@ -11,34 +11,49 @@ import {
   VStack,
 } from '@chakra-ui/react'
 import { Link as RouterLink } from 'react-router'
+import {Toaster} from "react-hot-toast";
 
 const Signup = () => {
-  const [accountType, setAccountType] = useState('tenant')
-  const [firstName, setFirstName] = useState('')
-  const [lastName, setLastName] = useState('')
-  const [nid, setNid] = useState('')
-  const [phoneNumber, setPhoneNumber] = useState('')
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
-  const [confirmPassword, setConfirmPassword] = useState('')
-  const [buildingId, setBuildingId] = useState('')
-  const [apartmentId, setApartmentId] = useState('')
+  const [formData, setFormData] = useState({
+    accountType: 'tenant',
+    firstName: '',
+    lastName: '',
+    nid: '',
+    phoneNumber: '',
+    email: '',
+    password: '',
+    confirmPassword: '',
+  })
 
-  const handleSubmit = (event) => {
+  const handleInputChange = (event) => {
+    const { name, value } = event.target
+    setFormData((prevData) => ({
+      ...prevData,
+      [name]: value
+    }))
+  }
+
+  const handleSubmit = async (event) => {
     event.preventDefault()
-
-    console.log('Signup attempt:', {
-      accountType,
-      firstName,
-      lastName,
-      nid,
-      phoneNumber,
-      email,
-      password,
-      confirmPassword,
-      buildingId: accountType === 'tenant' ? buildingId : undefined,
-      apartmentId: accountType === 'tenant' ? apartmentId : undefined,
-    })
+    try {
+      const response = await fetch('http://localhost:5000/api/signup', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(formData),
+      })
+      const data = await response.json()
+      if (data.success) {
+        toast({ title: 'Account created successfully', status: 'success', duration: 3000 })
+        navigate('/login')
+      } else {
+        toast({ title: 'Error', description: data.message, status: 'error', duration: 3000 })
+      }
+    } catch (error) {
+      console.error('Error during signup:', error)
+      toast({ title: 'Error', description: 'An error occurred while signing up. Please try again.', status: 'error', duration: 3000 })
+    }
   }
 
   return (
@@ -77,8 +92,9 @@ const Signup = () => {
               borderWidth="1px"
               borderColor="gray.300"
               borderRadius="md"
-              value={accountType}
-              onChange={(event) => setAccountType(event.target.value)}
+              value={formData.accountType}
+              name="accountType"
+              onChange={handleInputChange}
             >
               <option value="tenant">Tenant</option>
               <option value="landlord">Landlord</option>
@@ -94,8 +110,8 @@ const Signup = () => {
               <Input
                 type="text"
                 placeholder="First name"
-                value={firstName}
-                onChange={(event) => setFirstName(event.target.value)}
+                value={formData.firstName}
+                onChange={handleInputChange}
                 required
               />
             </Box>
@@ -107,8 +123,8 @@ const Signup = () => {
               <Input
                 type="text"
                 placeholder="Last name"
-                value={lastName}
-                onChange={(event) => setLastName(event.target.value)}
+                value={formData.lastName}
+                onChange={handleInputChange}
                 required
               />
             </Box>
@@ -121,45 +137,14 @@ const Signup = () => {
             <Input
               type="text"
               placeholder="10-digit NID"
-              value={nid}
-              onChange={(event) => setNid(event.target.value.replace(/\D/g, '').slice(0, 10))}
+              value={formData.nid}
+              onChange={handleInputChange}
               inputMode="numeric"
               maxLength={10}
               pattern="[0-9]{10}"
               required
             />
           </Box>
-
-          {accountType === 'tenant' && (
-            <SimpleGrid columns={{ base: 1, md: 2 }} spacing={4}>
-              <Box>
-                <Text mb={2} fontWeight="medium">
-                  Building ID
-                </Text>
-                <Input
-                  type="text"
-                  placeholder="Building ObjectId"
-                  value={buildingId}
-                  onChange={(event) => setBuildingId(event.target.value)}
-                  required
-                />
-              </Box>
-
-              <Box>
-                <Text mb={2} fontWeight="medium">
-                  Apartment ID
-                </Text>
-                <Input
-                  type="text"
-                  placeholder="Apartment ObjectId"
-                  value={apartmentId}
-                  onChange={(event) => setApartmentId(event.target.value)}
-                  required
-                />
-              </Box>
-            </SimpleGrid>
-          )}
-
           <Box>
             <Text mb={2} fontWeight="medium">
               Phone number
@@ -167,8 +152,8 @@ const Signup = () => {
             <Input
               type="tel"
               placeholder="Phone number"
-              value={phoneNumber}
-              onChange={(event) => setPhoneNumber(event.target.value)}
+              value={formData.phoneNumber}
+              onChange={handleInputChange}
               required
             />
           </Box>
@@ -180,8 +165,8 @@ const Signup = () => {
             <Input
               type="email"
               placeholder="you@example.com"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
+              value={formData.email}
+              onChange={handleInputChange}
               required
             />
           </Box>
@@ -194,8 +179,8 @@ const Signup = () => {
               <Input
                 type="password"
                 placeholder="Create a password"
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
+                value={formData.password}
+                onChange={handleInputChange}
                 required
               />
             </Box>
@@ -207,8 +192,9 @@ const Signup = () => {
               <Input
                 type="password"
                 placeholder="Confirm your password"
+                name="confirmPassword"
                 value={confirmPassword}
-                onChange={(event) => setConfirmPassword(event.target.value)}
+                onChange={handleInputChange}
                 required
               />
             </Box>

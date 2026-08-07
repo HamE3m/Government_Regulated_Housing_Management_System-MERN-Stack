@@ -1,3 +1,5 @@
+import mongoose from 'mongoose';
+
 const apartmentSchema = new mongoose.Schema(
     {
         unit: {
