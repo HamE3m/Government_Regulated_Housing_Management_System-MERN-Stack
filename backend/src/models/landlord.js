@@ -1,3 +1,5 @@
+const mongoose = require('mongoose');
+
 const landlordSchema = new mongoose.Schema(
     {
         first_name: {
@@ -19,20 +21,19 @@ const landlordSchema = new mongoose.Schema(
         },
         buildings: [{
             type: mongoose.Schema.Types.ObjectId,
-            ref: 'Building'
+            ref: 'Building' // Matches building.js
         }],
         profilePicture: {
-            type: Image,
+            type: String, // FIX: Changed from Image to String for URLs/paths
             required: false
         },
         password: {
             type: String,
             required: true
         }
-    
     }
 );
 
 const Landlord = mongoose.model('Landlord', landlordSchema);
 
-export default Landlord;
+module.exports = Landlord; // FIX: Changed from ES module export to CommonJS
