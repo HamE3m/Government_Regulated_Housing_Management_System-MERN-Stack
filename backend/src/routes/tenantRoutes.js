@@ -6,6 +6,7 @@ const router = express.Router();
 router.get("/", gettenant);
 router.post("/", createtenant);
 router.post('/login', logintenant);
+
 //router.put('/:id', updatetenant);
 
 export default router;

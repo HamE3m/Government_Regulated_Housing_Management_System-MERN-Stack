@@ -38,8 +38,32 @@ export async function loginlandlord(req, res) {
         if (!isMatch) {
             return res.status(400).json({ success: false, message: 'Invalid credentials' });
         }
-        res.status(200).json({ success: true, message: 'Login successful' });
+        res.status(200).json({
+            success: true,
+            landlord: {
+                _id: landlord._id,
+                first_name: landlord.first_name,
+                last_name: landlord.last_name,
+                email: landlord.email,
+                phone: landlord.phone
+    }
+        });
     }catch (error) {
+        res.status(500).json({ success: false, message: 'Server error' });
+    }
+};
+
+export async function addBuildingToLandlord(req, res) {
+    try {
+        const { landlordId, buildingId } = req.body;
+        const landlord = await Landlord.findById(landlordId);
+        if (!landlord) {
+            return res.status(404).json({ success: false, message: 'Landlord not found' });
+        }
+        landlord.buildings.push(buildingId);
+        await landlord.save();
+        res.status(200).json({ success: true, message: 'Building added to landlord successfully' });
+    } catch (error) {
         res.status(500).json({ success: false, message: 'Server error' });
     }
 };

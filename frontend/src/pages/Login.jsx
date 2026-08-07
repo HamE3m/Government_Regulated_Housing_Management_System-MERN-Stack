@@ -1,18 +1,6 @@
 import { useState } from 'react'
-import {
-  Box,
-  Button,
-  Flex,
-  Heading,
-  Input,
-  Link,
-  Text,
-  VStack,
-} from '@chakra-ui/react'
-import {
-  Link as RouterLink,
-  useNavigate,
-} from 'react-router'
+import {Box,Button,Flex,Heading,Input,Link,Text,VStack,} from '@chakra-ui/react'
+import {Link as RouterLink,useNavigate,} from 'react-router'
 import toast, { Toaster } from 'react-hot-toast'
 
 const Login = () => {
@@ -26,7 +14,6 @@ const Login = () => {
 
   const handleInputChange = (event) => {
     const { name, value } = event.target
-
     setFormData((prevData) => ({
       ...prevData,
       [name]: value,
@@ -35,15 +22,12 @@ const Login = () => {
 
   const handleSubmit = async (event) => {
     event.preventDefault()
-
     const apiEndpoints = {
       tenant: 'http://localhost:5001/api/tenants/login',
       landlord: 'http://localhost:5001/api/landlords/login',
       auditor: 'http://localhost:5001/api/auditors/login',
     }
-
     const endpoint = apiEndpoints[formData.role]
-
     try {
       const response = await fetch(endpoint, {
         method: 'POST',
@@ -55,41 +39,55 @@ const Login = () => {
           password: formData.password,
         }),
       })
-
       const data = await response.json()
 
-      if (response.ok && data.success) {
-        toast.success('Login successful!')
-
-        // Redirect based on account type
-        setTimeout(() => {
-          if (formData.role === 'tenant') {
-            navigate('/TenantDashboard')
-          } else if (formData.role === 'landlord') {
-            navigate('/LandlordDashboard')
-          } else if (formData.role === 'auditor') {
-            navigate('/AuditorDashboard')
-          }
-        }, 500)
-      } else {
+if (response.ok && data.success) {
+    if (formData.role === "tenant") {
+        localStorage.setItem(
+            "tenant",
+            JSON.stringify(data.tenant)
+        );
+    }
+    else if (formData.role === "landlord") {
+        localStorage.setItem(
+            "landlord",
+            JSON.stringify(data.landlord)
+        );
+    }
+    else if (formData.role === "auditor") {
+        localStorage.setItem(
+            "auditor",
+            JSON.stringify(data.auditor)
+        );
+    }
+    toast.success("Login successful!");
+    setTimeout(() => {
+        if (formData.role === "tenant") {
+            navigate("/TenantDashboard");
+        }
+        else if (formData.role === "landlord") {
+            navigate("/LandlordDashboard");
+        }
+        else {
+            navigate("/AuditorDashboard");
+        }
+    }, 500);
+} else {
         toast.error(
           data.message || 'Invalid email or password.'
         )
       }
     } catch (error) {
       console.error('Error during login:', error)
-
       toast.error(
         error.message ||
           'An error occurred while logging in. Please try again.'
       )
     }
   }
-
   return (
     <>
-      <Toaster position="top-right" />
-
+      <Toaster position="top-right" />  
       <Flex
         minH="100vh"
         align="center"
@@ -109,16 +107,12 @@ const Login = () => {
             <Heading textAlign="center">
               Login To Your Account
             </Heading>
-
             <form onSubmit={handleSubmit}>
               <VStack spacing={5} align="stretch">
-
-                {/* Email */}
                 <Box>
                   <Text mb={2} fontWeight="medium">
                     Email
                   </Text>
-
                   <Input
                     type="email"
                     name="email"
@@ -128,13 +122,10 @@ const Login = () => {
                     required
                   />
                 </Box>
-
-                {/* Login As */}
                 <Box>
                   <Text mb={2} fontWeight="medium">
                     Login as
                   </Text>
-
                   <Box
                     as="select"
                     name="role"
@@ -152,23 +143,18 @@ const Login = () => {
                     <option value="tenant">
                       Tenant
                     </option>
-
                     <option value="landlord">
                       Landlord
                     </option>
-
                     <option value="auditor">
                       Auditor
                     </option>
                   </Box>
                 </Box>
-
-                {/* Password */}
                 <Box>
                   <Text mb={2} fontWeight="medium">
                     Password
                   </Text>
-
                   <Input
                     type="password"
                     name="password"
@@ -178,8 +164,6 @@ const Login = () => {
                     required
                   />
                 </Box>
-
-                {/* Login Button */}
                 <Button
                   type="submit"
                   colorScheme="teal"
@@ -188,15 +172,12 @@ const Login = () => {
                 >
                   Log In
                 </Button>
-
-                {/* Signup Link */}
                 <Text
                   textAlign="center"
                   fontSize="sm"
                   color="gray.600"
                 >
                   Don&apos;t have an account?{' '}
-
                   <Link
                     as={RouterLink}
                     to="/signup"
@@ -205,7 +186,6 @@ const Login = () => {
                     Sign up
                   </Link>
                 </Text>
-
               </VStack>
             </form>
           </VStack>

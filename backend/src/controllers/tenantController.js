@@ -38,9 +38,21 @@ export async function logintenant(req, res) {
         if (!isMatch) {
             return res.status(400).json({ success: false, message: 'Invalid credentials' });
         }
-        res.status(200).json({ success: true, message: 'Login successful' });
+        res.status(200).json({
+            success: true,
+            tenant: {
+                _id: tenant._id,
+                first_name: tenant.first_name,
+                last_name: tenant.last_name,
+                email: tenant.email,
+                phone: tenant.phone
+                }
+        });
+
     } catch (error) {
         res.status(500).json({ success: false, message: 'Server error' });
     }
 };
+
+//view apartment/building details.
 

@@ -1,18 +1,9 @@
 
 import { useState } from 'react'
-import {
-  Box,
-  Button,
-  Flex,
-  Heading,
-  Input,
-  Link,
-  SimpleGrid,
-  Text,
-  VStack,
-} from '@chakra-ui/react'
+import {Box,Button,Flex,Heading,Input,Link,SimpleGrid,Text,VStack,} from '@chakra-ui/react'
 import { Link as RouterLink, useNavigate } from 'react-router'
 import toast, { Toaster } from 'react-hot-toast'
+
 
 const Signup = () => {
   const navigate = useNavigate()
@@ -28,6 +19,7 @@ const Signup = () => {
     confirmPassword: '',
   })
 
+
   const handleInputChange = (event) => {
     const { name, value } = event.target
 
@@ -37,30 +29,24 @@ const Signup = () => {
     }))
   }
 
+
   const handleSubmit = async (event) => {
     event.preventDefault()
-
-    // Check if passwords match
     if (formData.password !== formData.confirmPassword) {
       toast.error('Passwords do not match.')
       return
     }
-
-    // Check NID length
     if (formData.nid.length !== 10) {
       toast.error('NID must be exactly 10 digits.')
       return
     }
-
     // API endpoints for each account type
     const apiEndpoints = {
       tenant: 'http://localhost:5001/api/tenants',
       landlord: 'http://localhost:5001/api/landlords',
       auditor: 'http://localhost:5001/api/auditors',
     }
-
     const endpoint = apiEndpoints[formData.accountType]
-
     try {
       const response = await fetch(endpoint, {
         method: 'POST',
@@ -81,29 +67,21 @@ const Signup = () => {
 
       if (response.ok && data.success) {
         toast.success('Account created successfully!')
-
         setTimeout(() => {
           navigate('/login')
         }, 1000)
       } else {
-        toast.error(
-          data.message || 'Unable to create account.'
-        )
+        toast.error(data.message || 'Unable to create account.')
       }
     } catch (error) {
       console.error('Error during signup:', error)
-
-      toast.error(
-        error.message ||
-          'An error occurred while signing up. Please try again.'
-      )
+      toast.error(error.message || 'An error occurred while signing up. Please try again.')
     }
   }
 
   return (
     <>
       <Toaster position="top-right" />
-
       <Flex
         minH="100vh"
         align="center"
@@ -123,16 +101,12 @@ const Signup = () => {
             <Heading textAlign="center">
               Create Your Account
             </Heading>
-
             <form onSubmit={handleSubmit}>
               <VStack spacing={5} align="stretch">
-
-                {/* Account Type */}
                 <Box>
                   <Text mb={2} fontWeight="medium">
                     Account Type
                   </Text>
-
                   <Box
                     as="select"
                     name="accountType"
@@ -150,18 +124,14 @@ const Signup = () => {
                     <option value="tenant">
                       Tenant
                     </option>
-
                     <option value="landlord">
                       Landlord
                     </option>
-
                     <option value="auditor">
                       Auditor
                     </option>
                   </Box>
                 </Box>
-
-                {/* First Name & Last Name */}
                 <SimpleGrid
                   columns={{ base: 1, md: 2 }}
                   spacing={4}
@@ -170,7 +140,6 @@ const Signup = () => {
                     <Text mb={2} fontWeight="medium">
                       First name
                     </Text>
-
                     <Input
                       type="text"
                       name="first_name"
@@ -180,12 +149,10 @@ const Signup = () => {
                       required
                     />
                   </Box>
-
                   <Box>
                     <Text mb={2} fontWeight="medium">
                       Last name
                     </Text>
-
                     <Input
                       type="text"
                       name="last_name"
@@ -196,13 +163,10 @@ const Signup = () => {
                     />
                   </Box>
                 </SimpleGrid>
-
-                {/* NID */}
                 <Box>
                   <Text mb={2} fontWeight="medium">
                     NID
                   </Text>
-
                   <Input
                     type="text"
                     name="nid"
@@ -215,13 +179,10 @@ const Signup = () => {
                     required
                   />
                 </Box>
-
-                {/* Phone Number */}
                 <Box>
                   <Text mb={2} fontWeight="medium">
                     Phone number
                   </Text>
-
                   <Input
                     type="tel"
                     name="phone"
@@ -231,13 +192,10 @@ const Signup = () => {
                     required
                   />
                 </Box>
-
-                {/* Email */}
                 <Box>
                   <Text mb={2} fontWeight="medium">
                     Email
                   </Text>
-
                   <Input
                     type="email"
                     name="email"
@@ -247,8 +205,6 @@ const Signup = () => {
                     required
                   />
                 </Box>
-
-                {/* Password & Confirm Password */}
                 <SimpleGrid
                   columns={{ base: 1, md: 2 }}
                   spacing={4}
@@ -257,7 +213,6 @@ const Signup = () => {
                     <Text mb={2} fontWeight="medium">
                       Password
                     </Text>
-
                     <Input
                       type="password"
                       name="password"
@@ -267,12 +222,10 @@ const Signup = () => {
                       required
                     />
                   </Box>
-
                   <Box>
                     <Text mb={2} fontWeight="medium">
                       Confirm password
                     </Text>
-
                     <Input
                       type="password"
                       name="confirmPassword"
@@ -283,8 +236,6 @@ const Signup = () => {
                     />
                   </Box>
                 </SimpleGrid>
-
-                {/* Submit Button */}
                 <Button
                   type="submit"
                   colorScheme="teal"
@@ -293,15 +244,12 @@ const Signup = () => {
                 >
                   Create Account
                 </Button>
-
-                {/* Login Link */}
                 <Text
                   textAlign="center"
                   fontSize="sm"
                   color="gray.600"
                 >
                   Already have an account?{' '}
-
                   <Link
                     as={RouterLink}
                     to="/login"
@@ -310,7 +258,6 @@ const Signup = () => {
                     Log in
                   </Link>
                 </Text>
-
               </VStack>
             </form>
           </VStack>

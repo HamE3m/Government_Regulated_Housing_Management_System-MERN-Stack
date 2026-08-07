@@ -10,15 +10,23 @@ const buildingSchema = new mongoose.Schema(
             type: String,
             required: true
         },
-        owner: {
-            type: mongoose.Schema.Types.ObjectId,
-            ref: 'Landlord',
+        holdingNumber: {
+            type: String,
+            required: true
+        },
+        total_apartments: {
+            type: Number,
             required: true
         },
         apartments: [{
             type: mongoose.Schema.Types.ObjectId,
             ref: 'Apartment'
         }],
+        owner: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: 'Landlord',
+            required: false
+        },
         verificationStatus: {
             type: String,
             enum: ['pending', 'verified', 'rejected'],
@@ -27,18 +35,15 @@ const buildingSchema = new mongoose.Schema(
         rating: {
             type: Number,
             min: 0,
-            max: 5
+            max: 5,
+            default: 0
         },
         reviews: [{
             type: String
         }],
-        holdingNumber: {
-            type: String,
-            required: true
-        },
         legalDocument: {
             type: String,
-            required: true
+            required: false
         }
         // Add documentation for the building, such as ownership documents, permits, etc.
         // Add builiding images
