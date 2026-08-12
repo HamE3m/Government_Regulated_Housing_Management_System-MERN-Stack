@@ -8,7 +8,7 @@ import buildingRoutes from './routes/buildingRoutes.js';
 import apartmentRoutes from './routes/apartmentRoutes.js';
 import landlordRoutes from './routes/landlordRoutes.js';
 import tenantRoutes from './routes/tenantRoutes.js';
-
+import expenseRoutes from './routes/expenseRoutes.js';
 import {connectDB} from './config/db.js';
 import dotenv from 'dotenv';
 
@@ -27,6 +27,7 @@ app.use("/api/buildings", buildingRoutes);
 app.use("/api/apartments", apartmentRoutes);
 app.use("/api/landlords", landlordRoutes);
 app.use("/api/tenants", tenantRoutes);
+app.use("/api/expenses", expenseRoutes);
 
 connectDB().then(() => {
     app.listen(PORT, () => {

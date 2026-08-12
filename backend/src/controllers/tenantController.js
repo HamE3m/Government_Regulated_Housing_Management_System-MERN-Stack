@@ -1,8 +1,24 @@
 import Tenant from '../models/tenant.js';
 import bcrypt from 'bcryptjs';
 
-export function gettenant(req, res) {
-    res.status(200).send("you have requested tenant");
+export async function gettenant(req, res) {
+    try {
+        const tenants = await Tenant.find({})
+            .select("-password");
+
+        res.status(200).json({
+            success: true,
+            tenants
+        });
+
+    } catch (error) {
+        console.error(error);
+
+        res.status(500).json({
+            success: false,
+            message: "Server error"
+        });
+    }
 }
 export async function createtenant(req, res) {
     try {
