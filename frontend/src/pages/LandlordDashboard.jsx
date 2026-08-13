@@ -41,7 +41,13 @@ const LandlordDashboard = () => {
   });
 
   const [loading, setLoading] = useState(true);
+// Announcement states
+const [announcementForm, setAnnouncementForm] = useState({
+  buildingId: "",
+  announcement: "",
+});
 
+const [showAnnouncementForm, setShowAnnouncementForm] = useState(false);
   // =========================================================
   // LOAD LANDLORD
   // =========================================================
@@ -288,7 +294,141 @@ const LandlordDashboard = () => {
       );
     }
   };
+// =========================================================
+// CREATE ANNOUNCEMENT
+// =========================================================
 
+const handleCreateAnnouncement = async (event) => {
+  event.preventDefault();
+
+  if (
+    !announcementForm.buildingId ||
+    !announcementForm.announcement.trim()
+  ) {
+    toast.error("Please select a building and enter an announcement.");
+    return;
+  }
+
+  try {
+    const response = await fetch(
+      "http://localhost:5001/api/landlords/announcement",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          landlordId: landlord._id,
+          buildingId: announcementForm.buildingId,
+          announcement: announcementForm.announcement,
+        }),
+      }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok || !data.success) {
+      toast.error(
+        data.message || "Failed to create announcement."
+      );
+      return;
+    }
+
+    toast.success("Announcement posted successfully!");
+
+    // Update the announcement in the landlord state
+    const updatedBuildings = landlord.buildings.map((building) =>
+      building._id === announcementForm.buildingId
+        ? {
+            ...building,
+            announcement: announcementForm.announcement,
+          }
+        : building
+    );
+
+    const updatedLandlord = {
+      ...landlord,
+      buildings: updatedBuildings,
+    };
+
+    setLandlord(updatedLandlord);
+
+    // Update localStorage
+    localStorage.setItem(
+      "landlord",
+      JSON.stringify(updatedLandlord)
+    );
+
+    // Clear form
+    setAnnouncementForm({
+      buildingId: "",
+      announcement: "",
+    });
+
+    setShowAnnouncementForm(false);
+  } catch (error) {
+    console.error(error);
+    toast.error("Unable to connect to the server.");
+  }
+};
+// =========================================================
+// DELETE ANNOUNCEMENT
+// =========================================================
+
+const handleDeleteAnnouncement = async (buildingId) => {
+  try {
+    const response = await fetch(
+      "http://localhost:5001/api/landlords/announcement",
+      {
+        method: "DELETE",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          landlordId: landlord._id,
+          buildingId: buildingId,
+        }),
+      }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok || !data.success) {
+      toast.error(
+        data.message || "Failed to delete announcement."
+      );
+      return;
+    }
+
+    toast.success("Announcement deleted successfully!");
+
+    // Remove announcement from frontend state
+    const updatedBuildings = landlord.buildings.map((building) =>
+      building._id === buildingId
+        ? {
+            ...building,
+            announcement: null,
+          }
+        : building
+    );
+
+    const updatedLandlord = {
+      ...landlord,
+      buildings: updatedBuildings,
+    };
+
+    setLandlord(updatedLandlord);
+
+    // Update localStorage
+    localStorage.setItem(
+      "landlord",
+      JSON.stringify(updatedLandlord)
+    );
+  } catch (error) {
+    console.error(error);
+    toast.error("Unable to connect to the server.");
+  }
+};
   // =========================================================
   // LOGOUT
   // =========================================================
@@ -465,16 +605,30 @@ const LandlordDashboard = () => {
             mb={8}
           >
             <Flex
-              justify="space-between"
-              align="center"
-              mb={6}
+            justify="space-between"
+            align="center"
+            mb={6}
+          >
+            <Heading
+              size="md"
+              color="blue.900"
             >
-              <Heading
-                size="md"
-                color="blue.900"
+              My Buildings
+            </Heading>
+
+            <Flex gap={3}>
+              <Button
+                colorPalette="green"
+                onClick={() =>
+                  setShowAnnouncementForm(
+                    !showAnnouncementForm
+                  )
+                }
               >
-                My Buildings
-              </Heading>
+                {showAnnouncementForm
+                  ? "Cancel"
+                  : "Make Announcement"}
+              </Button>
 
               <Button
                 colorPalette="blue"
@@ -489,7 +643,7 @@ const LandlordDashboard = () => {
                   : "Add Building"}
               </Button>
             </Flex>
-
+          </Flex>
             {/* =================================================
                 ADD BUILDING FORM
             ================================================== */}
@@ -626,6 +780,113 @@ const LandlordDashboard = () => {
                 </form>
               </Box>
             )}
+            {/* =================================================
+    ANNOUNCEMENT FORM
+================================================== */}
+
+{showAnnouncementForm && (
+  <Box
+    bg="gray.50"
+    p={6}
+    borderRadius="lg"
+    mb={6}
+    border="1px solid"
+    borderColor="gray.200"
+  >
+    <Heading
+      size="sm"
+      color="blue.900"
+      mb={5}
+    >
+      Make Building Announcement
+    </Heading>
+
+    <form onSubmit={handleCreateAnnouncement}>
+      <VStack
+        align="stretch"
+        gap={5}
+      >
+        {/* Building */}
+
+        <Box>
+          <Text
+            mb={2}
+            fontWeight="semibold"
+            color="gray.700"
+          >
+            Building
+          </Text>
+
+          <Box
+            as="select"
+            name="buildingId"
+            value={announcementForm.buildingId}
+            onChange={(event) =>
+              setAnnouncementForm({
+                ...announcementForm,
+                buildingId: event.target.value,
+              })
+            }
+            w="100%"
+            h="40px"
+            px={3}
+            borderRadius="md"
+            border="1px solid"
+            borderColor="gray.300"
+            bg="white"
+            required
+          >
+            <option value="">
+              Select a building
+            </option>
+
+            {landlord.buildings?.map((building) => (
+              <option
+                key={building._id}
+                value={building._id}
+              >
+                {building.name}
+              </option>
+            ))}
+          </Box>
+        </Box>
+
+        {/* Announcement */}
+
+        <Box>
+          <Text
+            mb={2}
+            fontWeight="semibold"
+            color="gray.700"
+          >
+            Announcement
+          </Text>
+
+          <Textarea
+            placeholder="Write an announcement for your tenants..."
+            value={announcementForm.announcement}
+            onChange={(event) =>
+              setAnnouncementForm({
+                ...announcementForm,
+                announcement: event.target.value,
+              })
+            }
+            bg="white"
+            rows={5}
+            required
+          />
+        </Box>
+
+        <Button
+          type="submit"
+          colorPalette="green"
+        >
+          Post Announcement
+        </Button>
+      </VStack>
+    </form>
+  </Box>
+)}
 
             {/* =================================================
                 EXISTING BUILDINGS
@@ -637,39 +898,77 @@ const LandlordDashboard = () => {
                 align="stretch"
                 gap={4}
               >
-                {landlord.buildings.map(
-                  (building) => (
-                    <Box
-                      key={building._id}
-                      p={5}
-                      border="1px solid"
-                      borderColor="gray.200"
-                      borderRadius="lg"
-                    >
-                      <Heading
+              {landlord.buildings.map((building) => (
+              <Box
+                key={building._id}
+                p={5}
+                border="1px solid"
+                borderColor="gray.200"
+                borderRadius="lg"
+              >
+                <Heading
+                  size="sm"
+                  mb={2}
+                >
+                  {building.name}
+                </Heading>
+
+                <Text color="gray.600">
+                  Address: {building.address}
+                </Text>
+
+                <Text color="gray.600">
+                  Holding Number: {building.holdingNumber}
+                </Text>
+
+                <Text color="gray.600">
+                  Apartments: {building.total_apartments}
+                </Text>
+
+                {/* Announcement */}
+
+                <Box
+                  mt={5}
+                  p={4}
+                  bg="blue.50"
+                  borderRadius="md"
+                  border="1px solid"
+                  borderColor="blue.100"
+                >
+                  <Text
+                    fontWeight="bold"
+                    color="blue.900"
+                    mb={2}
+                  >
+                    Announcement
+                  </Text>
+
+                  {building.announcement ? (
+                    <>
+                      <Text color="gray.700" mb={3}>
+                        {building.announcement}
+                      </Text>
+
+                      <Button
                         size="sm"
-                        mb={2}
+                        colorPalette="red"
+                        onClick={() =>
+                          handleDeleteAnnouncement(
+                            building._id
+                          )
+                        }
                       >
-                        {building.name}
-                      </Heading>
-
-                      <Text color="gray.600">
-                        Address:{" "}
-                        {building.address}
-                      </Text>
-
-                      <Text color="gray.600">
-                        Holding Number:{" "}
-                        {building.holdingNumber}
-                      </Text>
-
-                      <Text color="gray.600">
-                        Apartments:{" "}
-                        {building.total_apartments}
-                      </Text>
-                    </Box>
-                  )
-                )}
+                        Delete Announcement
+                      </Button>
+                    </>
+                  ) : (
+                    <Text color="gray.500">
+                      No announcement for this building.
+                    </Text>
+                  )}
+                </Box>
+              </Box>
+            ))}
               </VStack>
             ) : (
               <Text color="gray.500">

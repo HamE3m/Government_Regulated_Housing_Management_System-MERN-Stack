@@ -74,6 +74,42 @@ res.status(200).json({
         res.status(500).json({ success: false, message: 'Server error' });
     }
 };
+export async function getTenantAnnouncement(req, res) {
+    try {
+        const { tenantId } = req.params;
 
+        // Find tenant and get their building
+        const tenant = await Tenant.findById(tenantId)
+            .populate("building");
+
+        if (!tenant) {
+            return res.status(404).json({
+                success: false,
+                message: "Tenant not found"
+            });
+        }
+
+        // Check if tenant is assigned to a building
+        if (!tenant.building) {
+            return res.status(404).json({
+                success: false,
+                message: "Tenant is not assigned to a building"
+            });
+        }
+
+        res.status(200).json({
+            success: true,
+            announcement: tenant.building.announcement || null
+        });
+
+    } catch (error) {
+        console.error(error);
+
+        res.status(500).json({
+            success: false,
+            message: "Server error"
+        });
+    }
+}
 //view apartment/building details.
 

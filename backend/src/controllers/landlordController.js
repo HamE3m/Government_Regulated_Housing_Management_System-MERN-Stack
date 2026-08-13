@@ -117,3 +117,123 @@ export async function addBuildingToLandlord(req, res) {
         });
     }
 }
+export async function makeAnnouncement(req, res) {
+    try {
+        const { landlordId, buildingId, announcement } = req.body;
+
+        // Check if landlord exists
+        const landlord = await Landlord.findById(landlordId);
+
+        if (!landlord) {
+            return res.status(404).json({
+                success: false,
+                message: 'Landlord not found'
+            });
+        }
+
+        // Check if the building exists
+        const building = await Building.findById(buildingId);
+
+        if (!building) {
+            return res.status(404).json({
+                success: false,
+                message: 'Building not found'
+            });
+        }
+
+        // Check if this building belongs to the landlord
+        if (!landlord.buildings.includes(buildingId)) {
+            return res.status(403).json({
+                success: false,
+                message: 'You are not the owner of this building'
+            });
+        }
+
+        // Check announcement is not empty
+        if (!announcement || announcement.trim() === '') {
+            return res.status(400).json({
+                success: false,
+                message: 'Announcement cannot be empty'
+            });
+        }
+
+        // Save announcement to building
+        building.announcement = announcement;
+
+        await building.save();
+
+        res.status(200).json({
+            success: true,
+            message: 'Announcement posted successfully',
+            announcement: building.announcement
+        });
+
+    } catch (error) {
+        console.error(error);
+
+        res.status(500).json({
+            success: false,
+            message: 'Server error'
+        });
+    }
+}
+export async function deleteAnnouncement(req, res) {
+    try {
+        const { landlordId, buildingId } = req.body;
+
+        // Check if landlord exists
+        const landlord = await Landlord.findById(landlordId);
+
+        if (!landlord) {
+            return res.status(404).json({
+                success: false,
+                message: 'Landlord not found'
+            });
+        }
+
+        // Check if building exists
+        const building = await Building.findById(buildingId);
+
+        if (!building) {
+            return res.status(404).json({
+                success: false,
+                message: 'Building not found'
+            });
+        }
+
+        // Check if this building belongs to the landlord
+        if (!landlord.buildings.includes(buildingId)) {
+            return res.status(403).json({
+                success: false,
+                message: 'You are not the owner of this building'
+            });
+        }
+
+        // Check if there is an announcement
+        if (!building.announcement) {
+            return res.status(400).json({
+                success: false,
+                message: 'No announcement to delete'
+            });
+        }
+
+        // Delete announcement
+        building.announcement = null;
+
+        await building.save();
+
+        res.status(200).json({
+            success: true,
+            message: 'Announcement deleted successfully'
+        });
+
+    } catch (error) {
+        console.error(error);
+
+        res.status(500).json({
+            success: false,
+            message: 'Server error'
+        });
+    }
+}
+    
