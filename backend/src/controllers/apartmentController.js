@@ -469,25 +469,253 @@ export async function removeApartmentListing(req, res) {
 
 export async function getRentalListings(req, res) {
     try {
-        const apartments = await Apartment.find({
+        const {
+            name,
+
+            // Bedroom range
+            minBedrooms,
+            maxBedrooms,
+
+            // Bathroom range
+            minBathrooms,
+            maxBathrooms,
+
+            // Area range
+            minArea,
+            maxArea,
+
+            verificationStatus,
+
+            // Rent range
+            minRent,
+            maxRent,
+
+            availableFrom
+        } = req.query;
+
+
+        // =====================================================
+        // APARTMENT FILTER
+        // =====================================================
+
+        const apartmentFilter = {
             listingStatus: "listed"
-        })
-        .populate(
-            "building",
-            "name address holdingNumber total_apartments verificationStatus"
+        };
+
+
+        // =====================================================
+        // BEDROOM FILTER
+        // =====================================================
+
+        if (
+            minBedrooms !== undefined ||
+            maxBedrooms !== undefined
+        ) {
+            apartmentFilter.bedrooms = {};
+
+            if (
+                minBedrooms !== undefined &&
+                minBedrooms !== ""
+            ) {
+                apartmentFilter.bedrooms.$gte =
+                    Number(minBedrooms);
+            }
+
+            if (
+                maxBedrooms !== undefined &&
+                maxBedrooms !== ""
+            ) {
+                apartmentFilter.bedrooms.$lte =
+                    Number(maxBedrooms);
+            }
+        }
+
+
+        // =====================================================
+        // BATHROOM FILTER
+        // =====================================================
+
+        if (
+            minBathrooms !== undefined ||
+            maxBathrooms !== undefined
+        ) {
+            apartmentFilter.bathrooms = {};
+
+            if (
+                minBathrooms !== undefined &&
+                minBathrooms !== ""
+            ) {
+                apartmentFilter.bathrooms.$gte =
+                    Number(minBathrooms);
+            }
+
+            if (
+                maxBathrooms !== undefined &&
+                maxBathrooms !== ""
+            ) {
+                apartmentFilter.bathrooms.$lte =
+                    Number(maxBathrooms);
+            }
+        }
+
+
+        // =====================================================
+        // AREA FILTER
+        // =====================================================
+
+        if (
+            minArea !== undefined ||
+            maxArea !== undefined
+        ) {
+            apartmentFilter.squareFeet = {};
+
+            if (
+                minArea !== undefined &&
+                minArea !== ""
+            ) {
+                apartmentFilter.squareFeet.$gte =
+                    Number(minArea);
+            }
+
+            if (
+                maxArea !== undefined &&
+                maxArea !== ""
+            ) {
+                apartmentFilter.squareFeet.$lte =
+                    Number(maxArea);
+            }
+        }
+
+
+        // =====================================================
+        // RENT FILTER
+        // =====================================================
+
+        if (
+            minRent !== undefined ||
+            maxRent !== undefined
+        ) {
+            apartmentFilter.rent = {};
+
+            if (
+                minRent !== undefined &&
+                minRent !== ""
+            ) {
+                apartmentFilter.rent.$gte =
+                    Number(minRent);
+            }
+
+            if (
+                maxRent !== undefined &&
+                maxRent !== ""
+            ) {
+                apartmentFilter.rent.$lte =
+                    Number(maxRent);
+            }
+        }
+
+
+        // =====================================================
+        // AVAILABLE FROM FILTER
+        // =====================================================
+
+        if (
+            availableFrom !== undefined &&
+            availableFrom !== ""
+        ) {
+            const availabilityDate =
+                new Date(availableFrom);
+
+            if (isNaN(availabilityDate.getTime())) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Invalid availability date"
+                });
+            }
+
+            apartmentFilter.availableFrom = {
+                $gte: availabilityDate
+            };
+        }
+
+
+        // =====================================================
+        // FIND APARTMENTS
+        // =====================================================
+
+        const apartments = await Apartment.find(
+            apartmentFilter
         )
-        .populate(
-            "owner",
-            "first_name last_name"
-        );
+            .populate(
+                "building",
+                "name address holdingNumber total_apartments verificationStatus"
+            )
+            .populate(
+                "owner",
+                "first_name last_name"
+            );
+
+
+        // =====================================================
+        // BUILDING-RELATED FILTERING
+        // =====================================================
+
+        let filteredApartments = apartments;
+
+
+        // -----------------------------------------------------
+        // BUILDING NAME
+        // -----------------------------------------------------
+
+        if (
+            name !== undefined &&
+            name.trim() !== ""
+        ) {
+            filteredApartments =
+                filteredApartments.filter(
+                    apartment =>
+                        apartment.building?.name
+                            ?.toLowerCase()
+                            .includes(
+                                name.trim().toLowerCase()
+                            )
+                );
+        }
+
+
+        // -----------------------------------------------------
+        // VERIFICATION STATUS
+        // -----------------------------------------------------
+
+        if (
+            verificationStatus !== undefined &&
+            verificationStatus !== ""
+        ) {
+            filteredApartments =
+                filteredApartments.filter(
+                    apartment =>
+                        apartment.building
+                            ?.verificationStatus ===
+                        verificationStatus
+                );
+        }
+
+
+        // =====================================================
+        // RESPONSE
+        // =====================================================
 
         res.status(200).json({
             success: true,
-            apartments
+            apartments: filteredApartments
         });
 
     } catch (error) {
-        console.error(error);
+
+        console.error(
+            "Error fetching rental listings:",
+            error
+        );
 
         res.status(500).json({
             success: false,
