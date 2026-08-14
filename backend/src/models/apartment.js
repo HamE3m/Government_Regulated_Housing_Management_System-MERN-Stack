@@ -43,10 +43,28 @@ const apartmentSchema = new mongoose.Schema(
         isOccupied: {
             type: Boolean,
             default: false
+        },
+        listingStatus: {
+            type: String,
+            enum: ['not_listed', 'listed', 'rented'],
+            default: 'not_listed'
+        },
+        images: [{
+            type: String
+        }],
+        listingDescription: {
+            type: String,
+            required: false,
+            default: ''
+        },
+        availableFrom: {
+            type: Date,
+            required: false,
+            default: null
         }
-    },      
-)
+    }
+);
 
 const Apartment = mongoose.model('Apartment', apartmentSchema);
 
-export default Apartment; 
+export default Apartment;

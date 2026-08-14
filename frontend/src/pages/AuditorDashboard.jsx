@@ -98,13 +98,21 @@ const AuditorDashboard = () => {
       <Heading size="lg">
         Auditor Dashboard
       </Heading>
+      <HStack gap={3}>
+        <Button
+          colorPalette="blue"
+          onClick={() => navigate("/")}
+        >
+          Homepage
+        </Button>
 
-      <Button
-        colorPalette="red"
-        onClick={logout}
-      >
-        Logout
-      </Button>
+        <Button
+          colorPalette="red"
+          onClick={logout}
+        >
+          Logout
+        </Button>
+      </HStack>
     </Flex>
 
     <Box maxW="1400px" mx="auto" p={8}>

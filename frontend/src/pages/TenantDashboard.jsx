@@ -4,6 +4,7 @@ import {
   Flex,
   Heading,
   Text,
+  HStack,
   Textarea,
 } from "@chakra-ui/react";
 import { useEffect, useState } from "react";
@@ -49,12 +50,21 @@ const TenantDashboard = () => {
           Tenant Dashboard
         </Heading>
 
+      <HStack gap={3}>
+        <Button
+          colorPalette="blue"
+          onClick={() => navigate("/")}
+        >
+          Homepage
+        </Button>
+
         <Button
           colorPalette="red"
           onClick={logout}
         >
           Logout
         </Button>
+      </HStack>
       </Flex>
 
       <Box

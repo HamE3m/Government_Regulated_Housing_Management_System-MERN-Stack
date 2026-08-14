@@ -1,13 +1,4 @@
-import {
-  Box,
-  Button,
-  Flex,
-  Heading,
-  Input,
-  Text,
-  Textarea,
-  VStack,
-} from "@chakra-ui/react";
+import {Box,Button,Flex,Heading,Input,Text,Textarea,VStack,HStack,Image} from "@chakra-ui/react";
 
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
@@ -81,6 +72,26 @@ const LandlordDashboard = () => {
   });
 
   // =========================================================
+  // APARTMENT LISTING STATES
+  // =========================================================
+
+  const [listings, setListings] = useState([]);
+  const [landlordApartments, setLandlordApartments] =
+    useState([]);
+  const [showListingForm, setShowListingForm] =
+    useState(false);
+
+  const [editingListingId, setEditingListingId] =
+    useState(null);
+
+  const [listingForm, setListingForm] = useState({
+    apartmentId: "",
+    rent: "",
+    availableFrom: "",
+    listingDescription: "",
+    images: "",
+  });
+  // =========================================================
   // TENANT STATES
   // =========================================================
 
@@ -141,6 +152,98 @@ const LandlordDashboard = () => {
     );
   }, [navigate]);
 
+  useEffect(() => {
+  if (landlord) {
+    fetchListings();
+  }
+}, [landlord]);
+  // =========================================================
+  // GET LANDLORD APARTMENTS FOR LISTINGS
+  // =========================================================
+
+  const fetchLandlordApartments = async () => {
+    try {
+      if (!landlord?._id) {
+        setLandlordApartments([]);
+        return [];
+      }
+
+      const allApartments = [];
+
+      for (const building of landlord.buildings || []) {
+        const response = await fetch(
+          `http://localhost:5001/api/apartments?buildingId=${building._id}`
+        );
+
+        const data = await response.json();
+
+        if (response.ok && data.success) {
+          allApartments.push(
+            ...data.apartments.map((apartment) => ({
+              ...apartment,
+              buildingInfo: building,
+            }))
+          );
+        }
+      }
+      setLandlordApartments(allApartments);
+      return allApartments;
+
+    } catch (error) {
+      console.error(error);
+
+      toast.error(
+        "Unable to load apartments."
+      );
+
+      return [];
+    }
+  };
+
+  // =========================================================
+  // GET EXISTING RENTAL LISTINGS
+  // =========================================================
+
+  const fetchListings = async () => {
+    try {
+      const response = await fetch(
+        "http://localhost:5001/api/apartments/rental-listings"
+      );
+
+      const data = await response.json();
+
+      if (!response.ok || !data.success) {
+        toast.error(
+          data.message ||
+          "Failed to load rental listings."
+        );
+
+        return;
+      }
+
+      // Only show listings belonging to this landlord
+      const landlordListings =
+        data.apartments.filter((apartment) => {
+          const ownerId =
+            apartment.owner?._id ||
+            apartment.owner;
+
+          return (
+            ownerId &&
+            String(ownerId) === String(landlord._id)
+          );
+        });
+
+      setListings(landlordListings);
+
+    } catch (error) {
+      console.error(error);
+
+      toast.error(
+        "Unable to load rental listings."
+      );
+    }
+  };
   // =========================================================
   // GET EXPENSES
   // =========================================================
@@ -459,6 +562,322 @@ const LandlordDashboard = () => {
       })
     );
   };
+
+
+  // =========================================================
+  // LISTING FORM INPUT
+  // =========================================================
+
+  const handleListingInputChange = (event) => {
+    const {
+      name,
+      value
+    } = event.target;
+
+    setListingForm((previousData) => ({
+      ...previousData,
+      [name]: value,
+    }));
+  };
+
+  // =========================================================
+  // CREATE / UPDATE RENTAL LISTING
+  // =========================================================
+
+  const handleCreateListing = async (event) => {
+    event.preventDefault();
+
+    if (!listingForm.apartmentId) {
+      toast.error(
+        "Please select an apartment."
+      );
+      return;
+    }
+
+    if (!listingForm.rent) {
+      toast.error(
+        "Please enter the rental price."
+      );
+      return;
+    }
+
+    if (Number(listingForm.rent) <= 0) {
+      toast.error(
+        "Rent must be greater than 0."
+      );
+      return;
+    }
+
+    if (!listingForm.availableFrom) {
+      toast.error(
+        "Please select the availability date."
+      );
+      return;
+    }
+
+    try {
+      const images = listingForm.images
+        .split(",")
+        .map((image) => image.trim())
+        .filter((image) => image !== "");
+
+      const response = await fetch(
+        "http://localhost:5001/api/apartments/create_listing",
+        {
+          method: "POST",
+
+          headers: {
+            "Content-Type":
+              "application/json",
+          },
+
+          body: JSON.stringify({
+            apartmentId:
+              listingForm.apartmentId,
+
+            landlordId:
+              landlord._id,
+
+            rent: Number(
+              listingForm.rent
+            ),
+
+            availableFrom:
+              listingForm.availableFrom,
+
+            listingDescription:
+              listingForm.listingDescription,
+
+            images,
+          }),
+        }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok || !data.success) {
+        toast.error(
+          data.message ||
+          "Failed to create listing."
+        );
+
+        return;
+      }
+
+      toast.success(
+        "Apartment listed successfully!"
+      );
+
+      resetListingForm();
+
+      await fetchListings();
+
+    } catch (error) {
+      console.error(error);
+
+      toast.error(
+        "Unable to connect to the server."
+      );
+    }
+  };
+
+  // =========================================================
+  // RESET LISTING FORM
+  // =========================================================
+
+  const resetListingForm = () => {
+    setListingForm({
+      apartmentId: "",
+      rent: "",
+      availableFrom: "",
+      listingDescription: "",
+      images: "",
+    });
+
+    setEditingListingId(null);
+    setShowListingForm(false);
+  };
+
+  // =========================================================
+  // UPDATE RENTAL LISTING
+  // =========================================================
+
+  const handleUpdateListing = async (event) => {
+    event.preventDefault();
+
+    if (!editingListingId) {
+      return;
+    }
+
+    if (!listingForm.rent || Number(listingForm.rent) <= 0) {
+      toast.error("Rent must be greater than 0.");
+      return;
+    }
+
+    if (!listingForm.availableFrom) {
+      toast.error("Please select the availability date.");
+      return;
+    }
+
+    try {
+      const images = listingForm.images
+        .split(",")
+        .map((image) => image.trim())
+        .filter((image) => image !== "");
+
+      const response = await fetch(
+        `http://localhost:5001/api/apartments/update_listing/${editingListingId}`,
+        {
+          method: "PUT",
+
+          headers: {
+            "Content-Type":
+              "application/json",
+          },
+
+          body: JSON.stringify({
+            landlordId:
+              landlord._id,
+
+            rent:
+              Number(listingForm.rent),
+
+            availableFrom:
+              listingForm.availableFrom,
+
+            listingDescription:
+              listingForm.listingDescription,
+
+            images,
+          }),
+        }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok || !data.success) {
+        toast.error(
+          data.message ||
+          "Failed to update listing."
+        );
+
+        return;
+      }
+
+      toast.success(
+        "Listing updated successfully!"
+      );
+
+      resetListingForm();
+
+      await fetchListings();
+
+    } catch (error) {
+      console.error(error);
+
+      toast.error(
+        "Unable to update listing."
+      );
+    }
+  };
+
+  // =========================================================
+  // EDIT LISTING
+  // =========================================================
+
+  const startEditingListing = (apartment) => {
+    setEditingListingId(
+      apartment._id
+    );
+
+    setListingForm({
+      apartmentId:
+        apartment._id,
+
+      rent:
+        apartment.rent || "",
+
+      availableFrom:
+        apartment.availableFrom
+          ? apartment.availableFrom
+              .split("T")[0]
+          : "",
+
+      listingDescription:
+        apartment.listingDescription ||
+        "",
+
+      images:
+        apartment.images
+          ? apartment.images.join(", ")
+          : "",
+    });
+
+    setShowListingForm(true);
+  };
+
+  // =========================================================
+  // REMOVE RENTAL LISTING
+  // =========================================================
+
+  const handleRemoveListing = async (
+    apartmentId
+  ) => {
+    const confirmed =
+      window.confirm(
+        "Are you sure you want to remove this rental listing?"
+      );
+
+    if (!confirmed) {
+      return;
+    }
+
+    try {
+      const response = await fetch(
+        `http://localhost:5001/api/apartments/remove_listing/${apartmentId}`,
+        {
+          method: "DELETE",
+
+          headers: {
+            "Content-Type":
+              "application/json",
+          },
+
+          body: JSON.stringify({
+            landlordId:
+              landlord._id,
+          }),
+        }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok || !data.success) {
+        toast.error(
+          data.message ||
+          "Failed to remove listing."
+        );
+
+        return;
+      }
+
+      toast.success(
+        "Listing removed successfully!"
+      );
+
+      await fetchListings();
+
+    } catch (error) {
+      console.error(error);
+
+      toast.error(
+        "Unable to remove listing."
+      );
+    }
+  };
+
+
+
 
   // =========================================================
   // ADD APARTMENT
@@ -1274,31 +1693,35 @@ const LandlordDashboard = () => {
   // DASHBOARD
   // =========================================================
 
-  return (
-    <>
-      <Toaster position="top-center" />
+return (
+  <>
+    <Toaster position="top-center" />
 
-      <Box
-        bg="gray.100"
-        minH="100vh"
+    <Box bg="gray.100" minH="100vh">
+
+      {/* =====================================================
+          HEADER
+      ===================================================== */}
+
+      <Flex
+        bg="blue.900"
+        color="white"
+        justify="space-between"
+        align="center"
+        px={{ base: 5, md: 10 }}
+        py={5}
+        boxShadow="md"
       >
-
-        {/* =====================================================
-        HEADER
-        ====================================================== */}
-
-        <Flex
-          bg="blue.900"
-          color="white"
-          justify="space-between"
-          align="center"
-          px={10}
-          py={5}
-          boxShadow="md"
-        >
-          <Heading size="lg">
-            Landlord Dashboard
-          </Heading>
+        <Heading size="lg">
+          Landlord Dashboard
+        </Heading>
+        <HStack gap={3}>
+          <Button
+            colorPalette="blue"
+            onClick={() => navigate("/")}
+          >
+            Homepage
+          </Button>
 
           <Button
             colorPalette="red"
@@ -1306,145 +1729,150 @@ const LandlordDashboard = () => {
           >
             Logout
           </Button>
-        </Flex>
+        </HStack>
+      </Flex>
+
+
+      <Box
+        maxW="1300px"
+        mx="auto"
+        p={{ base: 4, md: 8 }}
+      >
+
+        {/* =====================================================
+            WELCOME
+        ====================================================== */}
+
+        <Box mb={8}>
+          <Heading
+            size="lg"
+            color="blue.900"
+            mb={2}
+          >
+            Welcome, {landlord.first_name}!
+          </Heading>
+
+          <Text color="gray.600">
+            Manage your buildings, apartments, tenants,
+            rental listings, documents and expenses.
+          </Text>
+        </Box>
+
+
+        {/* =====================================================
+            TOTAL EXPENSE
+        ====================================================== */}
 
         <Box
-          maxW="1300px"
-          mx="auto"
+          bg="white"
           p={8}
+          borderRadius="xl"
+          boxShadow="md"
+          mb={8}
+        >
+          <Text
+            color="gray.500"
+            mb={2}
+          >
+            Lifetime Total Expenses
+          </Text>
+
+          <Heading
+            color="green.600"
+            size="2xl"
+          >
+            ৳
+            {Number(totalExpense).toLocaleString()}
+          </Heading>
+        </Box>
+
+
+        {/* =====================================================
+            LANDLORD INFORMATION
+        ====================================================== */}
+
+        <Box
+          bg="white"
+          p={8}
+          borderRadius="xl"
+          boxShadow="md"
+          mb={8}
+        >
+          <Heading
+            size="md"
+            color="blue.900"
+            mb={6}
+          >
+            Landlord Information
+          </Heading>
+
+          <Flex
+            wrap="wrap"
+            gap={10}
+            justify="space-between"
+          >
+
+            <Box>
+              <Text color="gray.500">
+                Name
+              </Text>
+
+              <Text
+                fontWeight="bold"
+                fontSize="lg"
+              >
+                {landlord.first_name}{" "}
+                {landlord.last_name}
+              </Text>
+            </Box>
+
+            <Box>
+              <Text color="gray.500">
+                Email
+              </Text>
+
+              <Text fontSize="lg">
+                {landlord.email}
+              </Text>
+            </Box>
+
+            <Box>
+              <Text color="gray.500">
+                Phone
+              </Text>
+
+              <Text fontSize="lg">
+                {landlord.phone}
+              </Text>
+            </Box>
+
+          </Flex>
+        </Box>
+
+
+        {/* =====================================================
+            MY BUILDINGS
+        ====================================================== */}
+
+        <Box
+          bg="white"
+          p={{ base: 5, md: 8 }}
+          borderRadius="xl"
+          boxShadow="md"
+          mb={8}
         >
 
-          {/* =====================================================
-          WELCOME
-          ====================================================== */}
+          {/* BUILDING HEADER */}
 
-          <Box mb={8}>
-            <Heading
-              size="lg"
-              color="blue.900"
-              mb={2}
-            >
-              Welcome,{" "}
-              {landlord.first_name}!
-            </Heading>
-
-            <Text color="gray.600">
-              Manage your properties
-              and expenses from here.
-            </Text>
-          </Box>
-
-          {/* =====================================================
-          TOTAL EXPENSE
-          ====================================================== */}
-
-          <Box
-            bg="white"
-            p={8}
-            borderRadius="xl"
-            boxShadow="md"
-            mb={8}
-          >
-            <Text
-              color="gray.500"
-              mb={2}
-            >
-              Lifetime Total Expenses
-            </Text>
-
-            <Heading
-              color="green.600"
-              size="2xl"
-            >
-              ৳
-              {Number(
-                totalExpense
-              ).toLocaleString()}
-            </Heading>
-          </Box>
-
-          {/* =====================================================
-          LANDLORD INFORMATION
-          ====================================================== */}
-
-          <Box
-            bg="white"
-            p={8}
-            borderRadius="xl"
-            boxShadow="md"
-            mb={8}
-          >
-            <Heading
-              size="md"
-              color="blue.900"
-              mb={6}
-            >
-              Landlord Information
-            </Heading>
-
-            <Flex
-              wrap="wrap"
-              gap={10}
-              justify="space-between"
-            >
-
-              <Box>
-                <Text color="gray.500">
-                  Name
-                </Text>
-
-                <Text
-                  fontWeight="bold"
-                  fontSize="lg"
-                >
-                  {landlord.first_name}{" "}
-                  {landlord.last_name}
-                </Text>
-              </Box>
-
-              <Box>
-                <Text color="gray.500">
-                  Email
-                </Text>
-
-                <Text>
-                  {landlord.email}
-                </Text>
-              </Box>
-
-              <Box>
-                <Text color="gray.500">
-                  Phone
-                </Text>
-
-                <Text>
-                  {landlord.phone}
-                </Text>
-              </Box>
-
-            </Flex>
-          </Box>
-
-          {/* =====================================================
-          BUILDINGS
-          ====================================================== */}
-
-          <Box
-            bg="white"
-            p={8}
-            borderRadius="xl"
-            boxShadow="md"
-            mb={8}
+          <Flex
+            justify="space-between"
+            align="center"
+            mb={6}
+            wrap="wrap"
+            gap={4}
           >
 
-            <Flex
-              justify="space-between"
-              align="center"
-              mb={6}
-              wrap="wrap"
-              gap={3}
-            >
-
+            <Box>
               <Heading
                 size="md"
                 color="blue.900"
@@ -1452,1321 +1880,1933 @@ const LandlordDashboard = () => {
                 My Buildings
               </Heading>
 
-              <Flex
-                gap={3}
-                wrap="wrap"
+              <Text
+                color="gray.500"
+                mt={1}
               >
+                Manage your buildings and their apartments.
+              </Text>
+            </Box>
 
-                <Button
-                  colorPalette="orange"
-                  onClick={() =>
-                    setShowApartmentForm(
-                      !showApartmentForm
-                    )
+            <Flex
+              gap={3}
+              wrap="wrap"
+            >
+
+              <Button
+                colorPalette="orange"
+                onClick={() =>
+                  setShowApartmentForm(!showApartmentForm)
+                }
+              >
+                {showApartmentForm
+                  ? "Cancel"
+                  : "Add Apartment"}
+              </Button>
+
+              <Button
+                colorPalette="purple"
+                onClick={() => {
+                  const nextState = !showTenantForm;
+
+                  setShowTenantForm(nextState);
+
+                  if (nextState) {
+                    fetchTenants();
                   }
-                >
-                  {showApartmentForm
-                    ? "Cancel"
-                    : "Add Apartment"}
-                </Button>
+                }}
+              >
+                {showTenantForm
+                  ? "Cancel"
+                  : "Add Tenant"}
+              </Button>
 
-                <Button
-                  colorPalette="purple"
-                  onClick={() => {
-                    const nextState =
-                      !showTenantForm;
+              <Button
+                colorPalette="green"
+                onClick={() =>
+                  setShowAnnouncementForm(
+                    !showAnnouncementForm
+                  )
+                }
+              >
+                {showAnnouncementForm
+                  ? "Cancel"
+                  : "Make Announcement"}
+              </Button>
 
-                    setShowTenantForm(
-                      nextState
-                    );
-
-                    if (nextState) {
-                      fetchTenants();
-                    }
-                  }}
-                >
-                  {showTenantForm
-                    ? "Cancel"
-                    : "Add Tenant"}
-                </Button>
-
-                <Button
-                  colorPalette="green"
-                  onClick={() =>
-                    setShowAnnouncementForm(
-                      !showAnnouncementForm
-                    )
-                  }
-                >
-                  {showAnnouncementForm
-                    ? "Cancel"
-                    : "Make Announcement"}
-                </Button>
-
-                <Button
-                  colorPalette="blue"
-                  onClick={() =>
-                    setShowBuildingForm(
-                      !showBuildingForm
-                    )
-                  }
-                >
-                  {showBuildingForm
-                    ? "Cancel"
-                    : "Add Building"}
-                </Button>
-
-              </Flex>
+              <Button
+                colorPalette="blue"
+                onClick={() =>
+                  setShowBuildingForm(
+                    !showBuildingForm
+                  )
+                }
+              >
+                {showBuildingForm
+                  ? "Cancel"
+                  : "Add Building"}
+              </Button>
 
             </Flex>
 
-            {/* =================================================
-            ADD APARTMENT
-            ================================================== */}
+          </Flex>
 
-            {showApartmentForm && (
-              <Box
-                bg="gray.50"
-                p={6}
-                borderRadius="lg"
-                mb={6}
-                border="1px solid"
-                borderColor="gray.200"
+
+          {/* =================================================
+              ADD APARTMENT FORM
+          ================================================== */}
+
+          {showApartmentForm && (
+            <Box
+              bg="gray.50"
+              p={6}
+              borderRadius="lg"
+              mb={6}
+              border="1px solid"
+              borderColor="gray.200"
+            >
+
+              <Heading
+                size="sm"
+                color="blue.900"
+                mb={5}
               >
+                Add Apartment
+              </Heading>
 
-                <Heading
-                  size="sm"
-                  color="blue.900"
-                  mb={5}
-                >
-                  Add Apartment
-                </Heading>
+              <form onSubmit={handleAddApartment}>
 
-                <form
-                  onSubmit={
-                    handleAddApartment
-                  }
+                <VStack
+                  align="stretch"
+                  gap={5}
                 >
 
-                  <VStack
-                    align="stretch"
-                    gap={5}
-                  >
-
-                    <Box>
-                      <Text
-                        mb={2}
-                        fontWeight="semibold"
-                      >
-                        Building
-                      </Text>
-
-                      <Box
-                        as="select"
-                        name="buildingId"
-                        value={
-                          apartmentForm.buildingId
-                        }
-                        onChange={
-                          handleApartmentInputChange
-                        }
-                        w="100%"
-                        h="40px"
-                        px={3}
-                        borderRadius="md"
-                        border="1px solid"
-                        borderColor="gray.300"
-                        bg="white"
-                        required
-                      >
-                        <option value="">
-                          Select a building
-                        </option>
-
-                        {landlord.buildings?.map(
-                          (building) => (
-                            <option
-                              key={
-                                building._id
-                              }
-                              value={
-                                building._id
-                              }
-                            >
-                              {building.name}
-                            </option>
-                          )
-                        )}
-                      </Box>
-                    </Box>
-
-                    <Box>
-                      <Text
-                        mb={2}
-                        fontWeight="semibold"
-                      >
-                        Apartment Unit
-                      </Text>
-
-                      <Input
-                        name="unit"
-                        placeholder="Example: A-101"
-                        value={
-                          apartmentForm.unit
-                        }
-                        onChange={
-                          handleApartmentInputChange
-                        }
-                        bg="white"
-                        required
-                      />
-                    </Box>
-
-                    <Box>
-                      <Text
-                        mb={2}
-                        fontWeight="semibold"
-                      >
-                        Floor
-                      </Text>
-
-                      <Input
-                        type="number"
-                        name="floor"
-                        placeholder="Example: 1"
-                        value={
-                          apartmentForm.floor
-                        }
-                        onChange={
-                          handleApartmentInputChange
-                        }
-                        min="0"
-                        bg="white"
-                        required
-                      />
-                    </Box>
-
-                    <Box>
-                      <Text
-                        mb={2}
-                        fontWeight="semibold"
-                      >
-                        Bedrooms
-                      </Text>
-
-                      <Input
-                        type="number"
-                        name="bedrooms"
-                        placeholder="Example: 3"
-                        value={
-                          apartmentForm.bedrooms
-                        }
-                        onChange={
-                          handleApartmentInputChange
-                        }
-                        min="1"
-                        bg="white"
-                        required
-                      />
-                    </Box>
-
-                    <Box>
-                      <Text
-                        mb={2}
-                        fontWeight="semibold"
-                      >
-                        Bathrooms
-                      </Text>
-
-                      <Input
-                        type="number"
-                        name="bathrooms"
-                        placeholder="Example: 2"
-                        value={
-                          apartmentForm.bathrooms
-                        }
-                        onChange={
-                          handleApartmentInputChange
-                        }
-                        min="1"
-                        bg="white"
-                        required
-                      />
-                    </Box>
-
-                    <Box>
-                      <Text
-                        mb={2}
-                        fontWeight="semibold"
-                      >
-                        Area (square feet)
-                      </Text>
-
-                      <Input
-                        type="number"
-                        name="squareFeet"
-                        placeholder="Example: 1200"
-                        value={
-                          apartmentForm.squareFeet
-                        }
-                        onChange={
-                          handleApartmentInputChange
-                        }
-                        min="1"
-                        bg="white"
-                        required
-                      />
-                    </Box>
-
-                    <Box>
-                      <Text
-                        mb={2}
-                        fontWeight="semibold"
-                      >
-                        Monthly Rent (৳)
-                      </Text>
-
-                      <Input
-                        type="number"
-                        name="rent"
-                        placeholder="Example: 25000"
-                        value={
-                          apartmentForm.rent
-                        }
-                        onChange={
-                          handleApartmentInputChange
-                        }
-                        min="1"
-                        bg="white"
-                        required
-                      />
-                    </Box>
-
-                    <Button
-                      type="submit"
-                      colorPalette="green"
+                  <Box>
+                    <Text
+                      mb={2}
+                      fontWeight="semibold"
                     >
-                      Save Apartment
-                    </Button>
+                      Building
+                    </Text>
 
-                  </VStack>
+                    <Box
+                      as="select"
+                      name="buildingId"
+                      value={apartmentForm.buildingId}
+                      onChange={
+                        handleApartmentInputChange
+                      }
+                      w="100%"
+                      h="40px"
+                      px={3}
+                      borderRadius="md"
+                      border="1px solid"
+                      borderColor="gray.300"
+                      bg="white"
+                      required
+                    >
 
-                </form>
-              </Box>
-            )}
+                      <option value="">
+                        Select a building
+                      </option>
 
-            {/* =================================================
-            ADD TENANT
-            ================================================== */}
+                      {landlord.buildings?.map(
+                        (building) => (
+                          <option
+                            key={building._id}
+                            value={building._id}
+                          >
+                            {building.name}
+                          </option>
+                        )
+                      )}
 
-            {showTenantForm && (
-              <Box
-                bg="gray.50"
-                p={6}
-                borderRadius="lg"
-                mb={6}
-                border="1px solid"
-                borderColor="gray.200"
-              >
-
-                <Heading
-                  size="sm"
-                  color="blue.900"
-                  mb={5}
-                >
-                  Add Tenant to Apartment
-                </Heading>
-
-                <form
-                  onSubmit={
-                    handleAddTenant
-                  }
-                >
-
-                  <VStack
-                    align="stretch"
-                    gap={5}
-                  >
-
-                    <Box>
-                      <Text
-                        mb={2}
-                        fontWeight="semibold"
-                      >
-                        Building
-                      </Text>
-
-                      <Box
-                        as="select"
-                        value={
-                          tenantForm.buildingId
-                        }
-                        onChange={(
-                          event
-                        ) => {
-                          const buildingId =
-                            event.target.value;
-
-                          setTenantForm({
-                            buildingId,
-                            apartmentId: "",
-                            tenantId: "",
-                          });
-
-                          fetchApartments(
-                            buildingId
-                          );
-                        }}
-                        w="100%"
-                        h="40px"
-                        px={3}
-                        borderRadius="md"
-                        border="1px solid"
-                        borderColor="gray.300"
-                        bg="white"
-                        required
-                      >
-
-                        <option value="">
-                          Select a building
-                        </option>
-
-                        {landlord.buildings?.map(
-                          (building) => (
-                            <option
-                              key={
-                                building._id
-                              }
-                              value={
-                                building._id
-                              }
-                            >
-                              {building.name}
-                            </option>
-                          )
-                        )}
-
-                      </Box>
                     </Box>
+                  </Box>
 
-                    <Box>
-                      <Text
-                        mb={2}
-                        fontWeight="semibold"
-                      >
-                        Apartment
-                      </Text>
 
-                      <Box
-                        as="select"
-                        value={
-                          tenantForm.apartmentId
-                        }
-                        onChange={(
-                          event
-                        ) =>
-                          setTenantForm({
-                            ...tenantForm,
-                            apartmentId:
-                              event.target.value,
-                          })
-                        }
-                        w="100%"
-                        h="40px"
-                        px={3}
-                        borderRadius="md"
-                        border="1px solid"
-                        borderColor="gray.300"
-                        bg="white"
-                        required
-                      >
+                  <Box>
+                    <Text
+                      mb={2}
+                      fontWeight="semibold"
+                    >
+                      Apartment Unit
+                    </Text>
 
-                        <option value="">
-                          Select an apartment
-                        </option>
+                    <Input
+                      name="unit"
+                      placeholder="Example: A-101"
+                      value={apartmentForm.unit}
+                      onChange={
+                        handleApartmentInputChange
+                      }
+                      bg="white"
+                      required
+                    />
+                  </Box>
 
-                        {apartments
-                          .filter(
-                            (apartment) =>
-                              !apartment.isOccupied &&
-                              !apartment.tenant
-                          )
-                          .map(
-                            (apartment) => (
-                              <option
-                                key={
-                                  apartment._id
-                                }
-                                value={
-                                  apartment._id
-                                }
-                              >
-                                {
-                                  apartment.unit
-                                }
-                              </option>
-                            )
-                          )}
 
-                      </Box>
+                  <Box>
+                    <Text
+                      mb={2}
+                      fontWeight="semibold"
+                    >
+                      Floor
+                    </Text>
 
-                      {tenantForm.buildingId &&
-                        apartments.filter(
+                    <Input
+                      type="number"
+                      name="floor"
+                      placeholder="Example: 1"
+                      value={apartmentForm.floor}
+                      onChange={
+                        handleApartmentInputChange
+                      }
+                      min="0"
+                      bg="white"
+                      required
+                    />
+                  </Box>
+
+
+                  <Box>
+                    <Text
+                      mb={2}
+                      fontWeight="semibold"
+                    >
+                      Bedrooms
+                    </Text>
+
+                    <Input
+                      type="number"
+                      name="bedrooms"
+                      placeholder="Example: 3"
+                      value={apartmentForm.bedrooms}
+                      onChange={
+                        handleApartmentInputChange
+                      }
+                      min="1"
+                      bg="white"
+                      required
+                    />
+                  </Box>
+
+
+                  <Box>
+                    <Text
+                      mb={2}
+                      fontWeight="semibold"
+                    >
+                      Bathrooms
+                    </Text>
+
+                    <Input
+                      type="number"
+                      name="bathrooms"
+                      placeholder="Example: 2"
+                      value={apartmentForm.bathrooms}
+                      onChange={
+                        handleApartmentInputChange
+                      }
+                      min="1"
+                      bg="white"
+                      required
+                    />
+                  </Box>
+
+
+                  <Box>
+                    <Text
+                      mb={2}
+                      fontWeight="semibold"
+                    >
+                      Area (square feet)
+                    </Text>
+
+                    <Input
+                      type="number"
+                      name="squareFeet"
+                      placeholder="Example: 1200"
+                      value={apartmentForm.squareFeet}
+                      onChange={
+                        handleApartmentInputChange
+                      }
+                      min="1"
+                      bg="white"
+                      required
+                    />
+                  </Box>
+
+
+                  <Box>
+                    <Text
+                      mb={2}
+                      fontWeight="semibold"
+                    >
+                      Monthly Rent (৳)
+                    </Text>
+
+                    <Input
+                      type="number"
+                      name="rent"
+                      placeholder="Example: 25000"
+                      value={apartmentForm.rent}
+                      onChange={
+                        handleApartmentInputChange
+                      }
+                      min="1"
+                      bg="white"
+                      required
+                    />
+                  </Box>
+
+
+                  <Button
+                    type="submit"
+                    colorPalette="green"
+                  >
+                    Save Apartment
+                  </Button>
+
+                </VStack>
+
+              </form>
+
+            </Box>
+          )}
+
+
+          {/* =================================================
+              ADD BUILDING FORM
+          ================================================== */}
+
+          {showBuildingForm && (
+            <Box
+              bg="gray.50"
+              p={6}
+              borderRadius="lg"
+              mb={6}
+              border="1px solid"
+              borderColor="gray.200"
+            >
+
+              <Heading
+                size="sm"
+                color="blue.900"
+                mb={5}
+              >
+                Add New Building
+              </Heading>
+
+              <form onSubmit={handleAddBuilding}>
+
+                <VStack
+                  align="stretch"
+                  gap={5}
+                >
+
+                  <Box>
+                    <Text
+                      mb={2}
+                      fontWeight="semibold"
+                    >
+                      Building Name
+                    </Text>
+
+                    <Input
+                      name="name"
+                      placeholder="Enter building name"
+                      value={buildingForm.name}
+                      onChange={
+                        handleBuildingInputChange
+                      }
+                      bg="white"
+                      required
+                    />
+                  </Box>
+
+
+                  <Box>
+                    <Text
+                      mb={2}
+                      fontWeight="semibold"
+                    >
+                      Address
+                    </Text>
+
+                    <Input
+                      name="address"
+                      placeholder="Enter building address"
+                      value={buildingForm.address}
+                      onChange={
+                        handleBuildingInputChange
+                      }
+                      bg="white"
+                      required
+                    />
+                  </Box>
+
+
+                  <Box>
+                    <Text
+                      mb={2}
+                      fontWeight="semibold"
+                    >
+                      Holding Number
+                    </Text>
+
+                    <Input
+                      name="holdingNumber"
+                      placeholder="Enter holding number"
+                      value={buildingForm.holdingNumber}
+                      onChange={
+                        handleBuildingInputChange
+                      }
+                      bg="white"
+                      required
+                    />
+                  </Box>
+
+
+                  <Box>
+                    <Text
+                      mb={2}
+                      fontWeight="semibold"
+                    >
+                      Total Apartments
+                    </Text>
+
+                    <Input
+                      type="number"
+                      name="total_apartments"
+                      placeholder="Example: 10"
+                      value={
+                        buildingForm.total_apartments
+                      }
+                      onChange={
+                        handleBuildingInputChange
+                      }
+                      min="1"
+                      bg="white"
+                      required
+                    />
+                  </Box>
+
+
+                  <Button
+                    type="submit"
+                    colorPalette="green"
+                  >
+                    Save Building
+                  </Button>
+
+                </VStack>
+
+              </form>
+
+            </Box>
+          )}
+
+
+          {/* =================================================
+              TENANT FORM
+          ================================================== */}
+
+          {showTenantForm && (
+            <Box
+              bg="gray.50"
+              p={6}
+              borderRadius="lg"
+              mb={6}
+              border="1px solid"
+              borderColor="gray.200"
+            >
+
+              <Heading
+                size="sm"
+                color="blue.900"
+                mb={5}
+              >
+                Add Tenant to Apartment
+              </Heading>
+
+              <form onSubmit={handleAddTenant}>
+
+                <VStack
+                  align="stretch"
+                  gap={5}
+                >
+
+                  <Box>
+                    <Text
+                      mb={2}
+                      fontWeight="semibold"
+                    >
+                      Building
+                    </Text>
+
+                    <Box
+                      as="select"
+                      value={tenantForm.buildingId}
+                      onChange={(event) => {
+
+                        const buildingId =
+                          event.target.value;
+
+                        setTenantForm({
+                          buildingId,
+                          apartmentId: "",
+                          tenantId: "",
+                        });
+
+                        fetchApartments(buildingId);
+
+                      }}
+                      w="100%"
+                      h="40px"
+                      px={3}
+                      borderRadius="md"
+                      border="1px solid"
+                      borderColor="gray.300"
+                      bg="white"
+                      required
+                    >
+
+                      <option value="">
+                        Select a building
+                      </option>
+
+                      {landlord.buildings?.map(
+                        (building) => (
+                          <option
+                            key={building._id}
+                            value={building._id}
+                          >
+                            {building.name}
+                          </option>
+                        )
+                      )}
+
+                    </Box>
+                  </Box>
+
+
+                  <Box>
+                    <Text
+                      mb={2}
+                      fontWeight="semibold"
+                    >
+                      Apartment
+                    </Text>
+
+                    <Box
+                      as="select"
+                      value={tenantForm.apartmentId}
+                      onChange={(event) =>
+                        setTenantForm({
+                          ...tenantForm,
+                          apartmentId:
+                            event.target.value,
+                        })
+                      }
+                      w="100%"
+                      h="40px"
+                      px={3}
+                      borderRadius="md"
+                      border="1px solid"
+                      borderColor="gray.300"
+                      bg="white"
+                      required
+                    >
+
+                      <option value="">
+                        Select an apartment
+                      </option>
+
+                      {apartments
+                        .filter(
                           (apartment) =>
                             !apartment.isOccupied &&
                             !apartment.tenant
-                        ).length ===
-                          0 && (
-                          <Text
-                            mt={2}
-                            color="red.500"
-                            fontSize="sm"
-                          >
-                            No empty apartments
-                            are available in
-                            this building.
-                          </Text>
-                        )}
-                    </Box>
-
-                    <Box>
-                      <Text
-                        mb={2}
-                        fontWeight="semibold"
-                      >
-                        Tenant
-                      </Text>
-
-                      <Box
-                        as="select"
-                        value={
-                          tenantForm.tenantId
-                        }
-                        onChange={(
-                          event
-                        ) =>
-                          setTenantForm({
-                            ...tenantForm,
-                            tenantId:
-                              event.target.value,
-                          })
-                        }
-                        w="100%"
-                        h="40px"
-                        px={3}
-                        borderRadius="md"
-                        border="1px solid"
-                        borderColor="gray.300"
-                        bg="white"
-                        required
-                      >
-
-                        <option value="">
-                          Select a tenant
-                        </option>
-
-                        {tenants
-                          .filter(
-                            (tenant) =>
-                              !tenant.apartment
-                          )
-                          .map(
-                            (tenant) => (
-                              <option
-                                key={
-                                  tenant._id
-                                }
-                                value={
-                                  tenant._id
-                                }
-                              >
-                                {
-                                  tenant.first_name
-                                }{" "}
-                                {
-                                  tenant.last_name
-                                }{" "}
-                                -{" "}
-                                {tenant.email}
-                              </option>
-                            )
-                          )}
-
-                      </Box>
-                    </Box>
-
-                    <Button
-                      type="submit"
-                      colorPalette="green"
-                    >
-                      Add Tenant
-                    </Button>
-
-                  </VStack>
-
-                </form>
-              </Box>
-            )}
-
-            {/* =================================================
-            ADD BUILDING
-            ================================================== */}
-
-            {showBuildingForm && (
-              <Box
-                bg="gray.50"
-                p={6}
-                borderRadius="lg"
-                mb={6}
-                border="1px solid"
-                borderColor="gray.200"
-              >
-
-                <Heading
-                  size="sm"
-                  color="blue.900"
-                  mb={5}
-                >
-                  Add New Building
-                </Heading>
-
-                <form
-                  onSubmit={
-                    handleAddBuilding
-                  }
-                >
-
-                  <VStack
-                    align="stretch"
-                    gap={5}
-                  >
-
-                    <Box>
-                      <Text
-                        mb={2}
-                        fontWeight="semibold"
-                      >
-                        Building Name
-                      </Text>
-
-                      <Input
-                        name="name"
-                        placeholder="Enter building name"
-                        value={
-                          buildingForm.name
-                        }
-                        onChange={
-                          handleBuildingInputChange
-                        }
-                        bg="white"
-                        required
-                      />
-                    </Box>
-
-                    <Box>
-                      <Text
-                        mb={2}
-                        fontWeight="semibold"
-                      >
-                        Address
-                      </Text>
-
-                      <Input
-                        name="address"
-                        placeholder="Enter building address"
-                        value={
-                          buildingForm.address
-                        }
-                        onChange={
-                          handleBuildingInputChange
-                        }
-                        bg="white"
-                        required
-                      />
-                    </Box>
-
-                    <Box>
-                      <Text
-                        mb={2}
-                        fontWeight="semibold"
-                      >
-                        Holding Number
-                      </Text>
-
-                      <Input
-                        name="holdingNumber"
-                        placeholder="Enter holding number"
-                        value={
-                          buildingForm.holdingNumber
-                        }
-                        onChange={
-                          handleBuildingInputChange
-                        }
-                        bg="white"
-                        required
-                      />
-                    </Box>
-
-                    <Box>
-                      <Text
-                        mb={2}
-                        fontWeight="semibold"
-                      >
-                        Total Apartments
-                      </Text>
-
-                      <Input
-                        type="number"
-                        name="total_apartments"
-                        placeholder="Example: 10"
-                        value={
-                          buildingForm.total_apartments
-                        }
-                        onChange={
-                          handleBuildingInputChange
-                        }
-                        min="1"
-                        bg="white"
-                        required
-                      />
-                    </Box>
-
-                    <Button
-                      type="submit"
-                      colorPalette="green"
-                    >
-                      Save Building
-                    </Button>
-
-                  </VStack>
-
-                </form>
-              </Box>
-            )}
-
-            {/* =================================================
-            ANNOUNCEMENT FORM
-            ================================================== */}
-
-            {showAnnouncementForm && (
-              <Box
-                bg="gray.50"
-                p={6}
-                borderRadius="lg"
-                mb={6}
-                border="1px solid"
-                borderColor="gray.200"
-              >
-
-                <Heading
-                  size="sm"
-                  color="blue.900"
-                  mb={5}
-                >
-                  Make Building Announcement
-                </Heading>
-
-                <form
-                  onSubmit={
-                    handleCreateAnnouncement
-                  }
-                >
-
-                  <VStack
-                    align="stretch"
-                    gap={5}
-                  >
-
-                    <Box>
-                      <Text
-                        mb={2}
-                        fontWeight="semibold"
-                      >
-                        Building
-                      </Text>
-
-                      <Box
-                        as="select"
-                        name="buildingId"
-                        value={
-                          announcementForm.buildingId
-                        }
-                        onChange={(
-                          event
-                        ) =>
-                          setAnnouncementForm({
-                            ...announcementForm,
-                            buildingId:
-                              event.target.value,
-                          })
-                        }
-                        w="100%"
-                        h="40px"
-                        px={3}
-                        borderRadius="md"
-                        border="1px solid"
-                        borderColor="gray.300"
-                        bg="white"
-                        required
-                      >
-
-                        <option value="">
-                          Select a building
-                        </option>
-
-                        {landlord.buildings?.map(
-                          (building) => (
+                        )
+                        .map(
+                          (apartment) => (
                             <option
-                              key={
-                                building._id
-                              }
-                              value={
-                                building._id
-                              }
+                              key={apartment._id}
+                              value={apartment._id}
                             >
-                              {building.name}
+                              {apartment.unit}
                             </option>
                           )
                         )}
 
-                      </Box>
                     </Box>
+                  </Box>
 
-                    <Box>
+
+                  <Box>
+                    <Text
+                      mb={2}
+                      fontWeight="semibold"
+                    >
+                      Tenant
+                    </Text>
+
+                    <Box
+                      as="select"
+                      value={tenantForm.tenantId}
+                      onChange={(event) =>
+                        setTenantForm({
+                          ...tenantForm,
+                          tenantId:
+                            event.target.value,
+                        })
+                      }
+                      w="100%"
+                      h="40px"
+                      px={3}
+                      borderRadius="md"
+                      border="1px solid"
+                      borderColor="gray.300"
+                      bg="white"
+                      required
+                    >
+
+                      <option value="">
+                        Select a tenant
+                      </option>
+
+                      {tenants
+                        .filter(
+                          (tenant) =>
+                            !tenant.apartment
+                        )
+                        .map(
+                          (tenant) => (
+                            <option
+                              key={tenant._id}
+                              value={tenant._id}
+                            >
+                              {tenant.first_name}{" "}
+                              {tenant.last_name} -{" "}
+                              {tenant.email}
+                            </option>
+                          )
+                        )}
+
+                    </Box>
+                  </Box>
+
+
+                  <Button
+                    type="submit"
+                    colorPalette="green"
+                  >
+                    Add Tenant
+                  </Button>
+
+                </VStack>
+
+              </form>
+
+            </Box>
+          )}
+
+
+          {/* =================================================
+              ANNOUNCEMENT FORM
+          ================================================== */}
+
+          {showAnnouncementForm && (
+            <Box
+              bg="gray.50"
+              p={6}
+              borderRadius="lg"
+              mb={6}
+              border="1px solid"
+              borderColor="gray.200"
+            >
+
+              <Heading
+                size="sm"
+                color="blue.900"
+                mb={5}
+              >
+                Make Building Announcement
+              </Heading>
+
+              <form
+                onSubmit={handleCreateAnnouncement}
+              >
+
+                <VStack
+                  align="stretch"
+                  gap={5}
+                >
+
+                  <Box>
+                    <Text
+                      mb={2}
+                      fontWeight="semibold"
+                    >
+                      Building
+                    </Text>
+
+                    <Box
+                      as="select"
+                      value={
+                        announcementForm.buildingId
+                      }
+                      onChange={(event) =>
+                        setAnnouncementForm({
+                          ...announcementForm,
+                          buildingId:
+                            event.target.value,
+                        })
+                      }
+                      w="100%"
+                      h="40px"
+                      px={3}
+                      borderRadius="md"
+                      border="1px solid"
+                      borderColor="gray.300"
+                      bg="white"
+                      required
+                    >
+
+                      <option value="">
+                        Select a building
+                      </option>
+
+                      {landlord.buildings?.map(
+                        (building) => (
+                          <option
+                            key={building._id}
+                            value={building._id}
+                          >
+                            {building.name}
+                          </option>
+                        )
+                      )}
+
+                    </Box>
+                  </Box>
+
+
+                  <Box>
+                    <Text
+                      mb={2}
+                      fontWeight="semibold"
+                    >
+                      Announcement
+                    </Text>
+
+                    <Textarea
+                      placeholder="Write an announcement for your tenants..."
+                      value={
+                        announcementForm.announcement
+                      }
+                      onChange={(event) =>
+                        setAnnouncementForm({
+                          ...announcementForm,
+                          announcement:
+                            event.target.value,
+                        })
+                      }
+                      bg="white"
+                      rows={5}
+                      required
+                    />
+                  </Box>
+
+
+                  <Button
+                    type="submit"
+                    colorPalette="green"
+                  >
+                    Post Announcement
+                  </Button>
+
+                </VStack>
+
+              </form>
+
+            </Box>
+          )}
+
+
+          {/* =================================================
+              BUILDING LIST
+          ================================================== */}
+
+          {landlord.buildings &&
+          landlord.buildings.length > 0 ? (
+
+            <VStack
+              align="stretch"
+              gap={5}
+            >
+
+              {landlord.buildings.map(
+                (building) => (
+
+                  <Box
+                    key={building._id}
+                    p={6}
+                    border="1px solid"
+                    borderColor="gray.200"
+                    borderRadius="lg"
+                    bg="gray.50"
+                  >
+
+                    <Flex
+                      justify="space-between"
+                      align="start"
+                      wrap="wrap"
+                      gap={4}
+                    >
+
+                      <Box>
+
+                        <Heading
+                          size="sm"
+                          color="blue.900"
+                          mb={2}
+                        >
+                          {building.name}
+                        </Heading>
+
+                        <Text color="gray.600">
+                          Address:{" "}
+                          {building.address}
+                        </Text>
+
+                        <Text color="gray.600">
+                          Holding Number:{" "}
+                          {building.holdingNumber}
+                        </Text>
+
+                        <Text color="gray.600">
+                          Apartment Capacity:{" "}
+                          {building.total_apartments}
+                        </Text>
+
+                      </Box>
+
+                      <Box
+                        bg={
+                          building.verificationStatus === "verified"
+                            ? "green.100"
+                            : building.verificationStatus === "rejected"
+                            ? "red.100"
+                            : "orange.100"
+                        }
+                        color={
+                          building.verificationStatus === "verified"
+                            ? "green.700"
+                            : building.verificationStatus === "rejected"
+                            ? "red.700"
+                            : "orange.700"
+                        }
+                        px={4}
+                        py={1}
+                        borderRadius="full"
+                        fontSize="sm"
+                        fontWeight="bold"
+                      >
+                        {building.verificationStatus ||
+                          "Pending"}
+                      </Box>
+
+                    </Flex>
+
+
+                    {/* ANNOUNCEMENT */}
+
+                    <Box
+                      mt={5}
+                      p={4}
+                      bg="blue.50"
+                      borderRadius="md"
+                      border="1px solid"
+                      borderColor="blue.100"
+                    >
+
                       <Text
+                        fontWeight="bold"
+                        color="blue.900"
                         mb={2}
-                        fontWeight="semibold"
                       >
                         Announcement
                       </Text>
 
-                      <Textarea
-                        placeholder="Write an announcement for your tenants..."
-                        value={
-                          announcementForm.announcement
-                        }
-                        onChange={(
-                          event
-                        ) =>
-                          setAnnouncementForm({
-                            ...announcementForm,
-                            announcement:
-                              event.target.value,
-                          })
-                        }
-                        bg="white"
-                        rows={5}
-                        required
-                      />
-                    </Box>
+                      {building.announcement ? (
+                        <>
 
-                    <Button
-                      type="submit"
-                      colorPalette="green"
-                    >
-                      Post Announcement
-                    </Button>
+                          <Text
+                            color="gray.700"
+                            mb={3}
+                          >
+                            {building.announcement}
+                          </Text>
 
-                  </VStack>
+                          <Button
+                            size="sm"
+                            colorPalette="red"
+                            onClick={() =>
+                              handleDeleteAnnouncement(
+                                building._id
+                              )
+                            }
+                          >
+                            Delete Announcement
+                          </Button>
 
-                </form>
-              </Box>
-            )}
+                        </>
+                      ) : (
 
-            {/* =================================================
-            BUILDING LIST
-            ================================================== */}
-
-            {landlord.buildings &&
-            landlord.buildings.length >
-              0 ? (
-              <VStack
-                align="stretch"
-                gap={4}
-              >
-
-                {landlord.buildings.map(
-                  (building) => (
-                    <Box
-                      key={
-                        building._id
-                      }
-                      p={5}
-                      border="1px solid"
-                      borderColor="gray.200"
-                      borderRadius="lg"
-                    >
-
-                      <Heading
-                        size="sm"
-                        mb={2}
-                      >
-                        {building.name}
-                      </Heading>
-
-                      <Text color="gray.600">
-                        Address:{" "}
-                        {building.address}
-                      </Text>
-
-                      <Text color="gray.600">
-                        Holding Number:{" "}
-                        {
-                          building.holdingNumber
-                        }
-                      </Text>
-
-                      <Text color="gray.600">
-                        Apartment Capacity:{" "}
-                        {
-                          building.total_apartments
-                        }
-                      </Text>
-
-                      <Box
-                        mt={5}
-                        p={4}
-                        bg="blue.50"
-                        borderRadius="md"
-                        border="1px solid"
-                        borderColor="blue.100"
-                      >
-
-                        <Text
-                          fontWeight="bold"
-                          color="blue.900"
-                          mb={2}
-                        >
-                          Announcement
+                        <Text color="gray.500">
+                          No announcement for this
+                          building.
                         </Text>
 
-                        {building.announcement ? (
-                          <>
-                            <Text
-                              color="gray.700"
-                              mb={3}
-                            >
-                              {
-                                building.announcement
-                              }
-                            </Text>
-
-                            <Button
-                              size="sm"
-                              colorPalette="red"
-                              onClick={() =>
-                                handleDeleteAnnouncement(
-                                  building._id
-                                )
-                              }
-                            >
-                              Delete Announcement
-                            </Button>
-                          </>
-                        ) : (
-                          <Text color="gray.500">
-                            No announcement
-                            for this building.
-                          </Text>
-                        )}
-
-                      </Box>
+                      )}
 
                     </Box>
-                  )
-                )}
 
-              </VStack>
-            ) : (
+                  </Box>
+
+                )
+              )}
+
+            </VStack>
+
+          ) : (
+
+            <Box
+              p={8}
+              textAlign="center"
+              border="1px dashed"
+              borderColor="gray.300"
+              borderRadius="lg"
+            >
               <Text color="gray.500">
                 You have no buildings yet.
               </Text>
-            )}
+            </Box>
 
-          </Box>
+          )}
 
-          {/* =====================================================
-          LEGAL DOCUMENTS
-          ====================================================== */}
+        </Box>
 
-          <Box
-            bg="white"
-            p={8}
-            borderRadius="xl"
-            boxShadow="md"
-            mb={8}
+
+        {/* =====================================================
+            RENTAL LISTINGS
+        ====================================================== */}
+
+        <Box
+          bg="white"
+          p={{ base: 5, md: 8 }}
+          borderRadius="xl"
+          boxShadow="md"
+          mb={8}
+        >
+
+          {/* =================================================
+              LISTING HEADER
+          ================================================== */}
+
+          <Flex
+            justify="space-between"
+            align="center"
+            mb={6}
+            wrap="wrap"
+            gap={4}
           >
 
-            <Flex
-              justify="space-between"
-              align="center"
-              mb={6}
-              wrap="wrap"
-              gap={3}
+            <Box>
+
+              <Heading
+                size="md"
+                color="blue.900"
+              >
+                My Rental Listings
+              </Heading>
+
+              <Text
+                color="gray.500"
+                mt={1}
+              >
+                Manage apartments that you have listed
+                for rent.
+              </Text>
+
+            </Box>
+
+
+            <Button
+              colorPalette="teal"
+              onClick={() => {
+
+                setEditingListingId(null);
+
+                setListingForm({
+                  apartmentId: "",
+                  rent: "",
+                  availableFrom: "",
+                  listingDescription: "",
+                  images: "",
+                });
+
+                setShowListingForm(
+                  !showListingForm
+                );
+
+                fetchLandlordApartments();
+                setLandlordApartments(allApartments);
+
+              }}
+            >
+              {showListingForm
+                ? "Cancel"
+                : "Create Listing"}
+            </Button>
+
+          </Flex>
+
+
+          {/* =================================================
+              CREATE / EDIT LISTING FORM
+          ================================================== */}
+
+          {showListingForm && (
+
+            <Box
+              bg="gray.50"
+              p={6}
+              borderRadius="lg"
+              mb={8}
+              border="1px solid"
+              borderColor="gray.200"
             >
 
-              <Box>
-                <Heading
-                  size="md"
-                  color="blue.900"
-                >
-                  Legal Documents
-                </Heading>
+              <Heading
+                size="sm"
+                color="blue.900"
+                mb={5}
+              >
+                {editingListingId
+                  ? "Update Rental Listing"
+                  : "Create Rental Listing"}
+              </Heading>
 
-                <Text
-                  color="gray.500"
-                  mt={1}
-                >
-                  Store tenant NIDs, rental
-                  leases and other legal
-                  documents.
-                </Text>
-              </Box>
 
-              <Button
-                colorPalette="blue"
-                onClick={() => {
-                const nextState = !showDocumentForm;
-
-                 setShowDocumentForm(nextState);
-
-                 if (nextState) {
-                fetchTenants();
-                 }
-                }}
->
-                {showDocumentForm
-                 ? "Cancel"
-                 : "Add Document"}
-                </Button>
-
-            </Flex>
-
-            {/* =================================================
-            UPLOAD DOCUMENT FORM
-            ================================================== */}
-
-            {showDocumentForm && (
-              <Box
-                bg="gray.50"
-                p={6}
-                borderRadius="lg"
-                mb={8}
-                border="1px solid"
-                borderColor="gray.200"
+              <form
+                onSubmit={
+                  editingListingId
+                    ? handleUpdateListing
+                    : handleCreateListing
+                }
               >
 
-                <Heading
-                  size="sm"
-                  color="blue.900"
-                  mb={5}
-                >
-                  Upload Legal Document
-                </Heading>
-
-                <form
-                  onSubmit={
-                    handleUploadDocument
-                  }
+                <VStack
+                  align="stretch"
+                  gap={5}
                 >
 
-                  <VStack
-                    align="stretch"
-                    gap={5}
-                  >
+                  {/* APARTMENT */}
 
-                    {/* Tenant */}
+                  <Box>
 
-                    <Box>
-                      <Text
-                        mb={2}
-                        fontWeight="semibold"
-                      >
-                        Tenant
-                      </Text>
+                    <Text
+                      mb={2}
+                      fontWeight="semibold"
+                    >
+                      Apartment
+                    </Text>
 
-                      <Box
-                        as="select"
-                        name="tenantId"
-                        value={
-                          documentForm.tenantId
-                        }
-                        onChange={
-                          handleDocumentInputChange
-                        }
-                        w="100%"
-                        h="40px"
-                        px={3}
-                        borderRadius="md"
-                        border="1px solid"
-                        borderColor="gray.300"
-                        bg="white"
-                        required
-                      >
+                    <Box
+                      as="select"
+                      name="apartmentId"
+                      value={listingForm.apartmentId}
+                      onChange={handleListingInputChange}
+                      w="100%"
+                      h="40px"
+                      px={3}
+                      borderRadius="md"
+                      border="1px solid"
+                      borderColor="gray.300"
+                      bg="white"
+                      required
+                      disabled={!!editingListingId}
+                    >
+                      <option value="">
+                        Select an apartment
+                      </option>
 
-                        <option value="">
-                          Select a tenant
-                        </option>
-
-                        {tenants.length ===
-                          0 ? (
-                          <option
-                            value=""
-                            disabled
-                          >
-                            No tenants found
-                          </option>
-                        ) : (
-                          tenants.map(
-                            (tenant) => (
-                              <option
-                                key={
-                                  tenant._id
-                                }
-                                value={
-                                  tenant._id
-                                }
-                              >
-                                {
-                                  tenant.first_name
-                                }{" "}
-                                {
-                                  tenant.last_name
-                                }{" "}
-                                -{" "}
-                                {
-                                  tenant.email
-                                }
-                              </option>
+                      {landlordApartments
+                        ?.filter(
+                          (apartment) =>
+                            !listings.some(
+                              (listing) =>
+                                String(listing._id) ===
+                                String(apartment._id)
                             )
-                          )
-                        )}
-
-                      </Box>
+                        )
+                        .map((apartment) => (
+                        <option
+                          key={apartment._id}
+                          value={apartment._id}
+                        >
+                          {apartment.building?.name || "Building"} - Unit{" "}
+                          {apartment.unit}
+                        </option>
+                      ))}
                     </Box>
 
-                    {/* Document Name */}
+                    <Text
+                      mt={2}
+                      fontSize="sm"
+                      color="gray.500"
+                    >
+                      You can list an apartment even
+                      if it is currently occupied.
+                    </Text>
 
-                    <Box>
-                      <Text
-                        mb={2}
-                        fontWeight="semibold"
-                      >
-                        Document Name
-                      </Text>
+                  </Box>
 
-                      <Input
-                        name="documentName"
-                        placeholder="Example: Tenant NID"
-                        value={
-                          documentForm.documentName
-                        }
-                        onChange={
-                          handleDocumentInputChange
-                        }
-                        bg="white"
-                        required
-                      />
 
-                      <Text
-                        mt={2}
-                        fontSize="sm"
-                        color="gray.500"
-                      >
-                        Example: Tenant NID,
-                        Rental Lease Agreement,
-                        or Rent Agreement.
-                      </Text>
-                    </Box>
+                  {/* RENT */}
 
-                    {/* File */}
+                  <Box>
 
-                    <Box>
-                      <Text
-                        mb={2}
-                        fontWeight="semibold"
-                      >
-                        Document File
-                      </Text>
+                    <Text
+                      mb={2}
+                      fontWeight="semibold"
+                    >
+                      Monthly Rent (৳)
+                    </Text>
 
-                      <Input
-                        id="legal-document-file"
-                        type="file"
-                        accept=".pdf,.jpg,.jpeg,.png"
-                        onChange={
-                          handleDocumentFileChange
-                        }
-                        bg="white"
-                        p={1}
-                        required
-                      />
+                    <Input
+                      type="number"
+                      name="rent"
+                      placeholder="Example: 30000"
+                      value={listingForm.rent}
+                      onChange={
+                        handleListingInputChange
+                      }
+                      min="1"
+                      bg="white"
+                      required
+                    />
 
-                      <Text
-                        mt={2}
-                        fontSize="sm"
-                        color="gray.500"
-                      >
-                        Allowed files: PDF,
-                        JPG and PNG. Maximum
-                        size: 10 MB.
-                      </Text>
-                    </Box>
+                    <Text
+                      mt={2}
+                      fontSize="sm"
+                      color="gray.500"
+                    >
+                      You can set a different rental
+                      price for this listing.
+                    </Text>
+
+                  </Box>
+
+
+                  {/* AVAILABLE FROM */}
+
+                  <Box>
+
+                    <Text
+                      mb={2}
+                      fontWeight="semibold"
+                    >
+                      Available From
+                    </Text>
+
+                    <Input
+                      type="date"
+                      name="availableFrom"
+                      value={
+                        listingForm.availableFrom
+                      }
+                      onChange={
+                        handleListingInputChange
+                      }
+                      bg="white"
+                      required
+                    />
+
+                    <Text
+                      mt={2}
+                      fontSize="sm"
+                      color="gray.500"
+                    >
+                      Select the date when the apartment will be available for rent.
+                    </Text>
+
+                  </Box>
+
+
+                  {/* DESCRIPTION */}
+
+                  <Box>
+
+                    <Text
+                      mb={2}
+                      fontWeight="semibold"
+                    >
+                      Listing Description
+                    </Text>
+
+                    <Textarea
+                      name="listingDescription"
+                      placeholder="Describe the apartment, facilities, location, etc."
+                      value={
+                        listingForm.listingDescription
+                      }
+                      onChange={
+                        handleListingInputChange
+                      }
+                      bg="white"
+                      rows={5}
+                    />
+
+                  </Box>
+
+
+                  {/* IMAGES */}
+
+                  <Box>
+
+                    <Text
+                      mb={2}
+                      fontWeight="semibold"
+                    >
+                      Apartment Images
+                    </Text>
+
+                    <Input
+                      name="images"
+                      placeholder="Paste image URLs separated by commas"
+                      value={
+                        listingForm.images
+                      }
+                      onChange={
+                        handleListingInputChange
+                      }
+                      bg="white"
+                    />
+
+                    <Text
+                      mt={2}
+                      fontSize="sm"
+                      color="gray.500"
+                    >
+                      Example: image1.jpg, image2.jpg
+                    </Text>
+
+                  </Box>
+
+
+                  {/* FORM BUTTONS */}
+
+                  <HStack
+                    gap={3}
+                    flexWrap="wrap"
+                  >
 
                     <Button
                       type="submit"
                       colorPalette="green"
-                      loading={
-                        documentLoading
-                      }
                     >
-                      Upload Document
+                      {editingListingId
+                        ? "Update Listing"
+                        : "Post Listing"}
                     </Button>
 
-                  </VStack>
-
-                </form>
-
-              </Box>
-            )}
-
-            {/* =================================================
-            DOCUMENT LIST
-            ================================================== */}
-
-            {documents.length === 0 ? (
-              <Box
-                p={8}
-                textAlign="center"
-                border="1px dashed"
-                borderColor="gray.300"
-                borderRadius="lg"
-              >
-                <Text color="gray.500">
-                  No legal documents have
-                  been uploaded yet.
-                </Text>
-              </Box>
-            ) : (
-              <VStack
-                align="stretch"
-                gap={4}
-              >
-
-                {documents.map(
-                  (document) => (
-                    <Flex
-                      key={
-                        document._id
+                    <Button
+                      type="button"
+                      colorPalette="gray"
+                      onClick={
+                        resetListingForm
                       }
-                      justify="space-between"
-                      align="center"
-                      gap={5}
+                    >
+                      Cancel
+                    </Button>
+
+                  </HStack>
+
+                </VStack>
+
+              </form>
+
+            </Box>
+
+          )}
+
+
+          {/* =================================================
+              LISTING COUNT
+          ================================================== */}
+
+          <Flex
+            justify="space-between"
+            align="center"
+            mb={5}
+          >
+
+            <Text
+              fontWeight="semibold"
+              color="gray.700"
+            >
+              Current Listings
+            </Text>
+
+            <Box
+              bg="teal.100"
+              color="teal.700"
+              px={3}
+              py={1}
+              borderRadius="full"
+              fontSize="sm"
+              fontWeight="bold"
+            >
+              {listings.length}{" "}
+              {listings.length === 1
+                ? "Listing"
+                : "Listings"}
+            </Box>
+
+          </Flex>
+
+
+          {/* =================================================
+              LISTING CARDS
+          ================================================== */}
+
+          {listings.length === 0 ? (
+
+            <Box
+              p={10}
+              textAlign="center"
+              border="1px dashed"
+              borderColor="gray.300"
+              borderRadius="lg"
+            >
+
+              <Heading
+                size="sm"
+                color="gray.600"
+                mb={2}
+              >
+                No Rental Listings
+              </Heading>
+
+              <Text
+                color="gray.500"
+                mb={5}
+              >
+                You have not listed any apartments
+                for rent yet.
+              </Text>
+
+              <Button
+                colorPalette="teal"
+                onClick={() => {
+
+                  setEditingListingId(null);
+
+                  setListingForm({
+                    apartmentId: "",
+                    rent: "",
+                    availableFrom: "",
+                    listingDescription: "",
+                    images: "",
+                  });
+
+                  setShowListingForm(true);
+
+                  fetchLandlordApartments();
+                  setLandlordApartments(allApartments);
+
+                }}
+              >
+                Create Your First Listing
+              </Button>
+
+            </Box>
+
+          ) : (
+
+            <VStack
+              align="stretch"
+              gap={5}
+            >
+
+              {listings.map(
+                (apartment) => (
+
+                  <Box
+                    key={apartment._id}
+                    border="1px solid"
+                    borderColor="gray.200"
+                    borderRadius="lg"
+                    overflow="hidden"
+                    bg="white"
+                  >
+
+                    <Flex
+                      gap={6}
                       p={5}
-                      border="1px solid"
-                      borderColor="gray.200"
-                      borderRadius="lg"
                       wrap="wrap"
                     >
 
-                      <Box flex="1">
+                      {/* IMAGE */}
 
-                        <Text
-                          fontWeight="bold"
-                          fontSize="lg"
-                        >
-                          {document.documentName}
-                        </Text>
+                      {apartment.images &&
+                      apartment.images.length > 0 ? (
 
-                        <Text
-                          color="blue.700"
-                          fontWeight="semibold"
-                          mt={1}
-                        >
-                          {document.tenant
-                            ? `${document.tenant.first_name} ${document.tenant.last_name}`
-                            : "Tenant unavailable"}
-                        </Text>
-
-                        <Text
-                          color="gray.500"
-                          fontSize="sm"
-                          mt={1}
-                        >
-                          File:{" "}
-                          {
-                            document.originalFileName
+                        <Image
+                          src={
+                            apartment.images[0]
                           }
-                        </Text>
+                          alt={`Apartment ${apartment.unit}`}
+                          width="240px"
+                          height="170px"
+                          objectFit="cover"
+                          borderRadius="md"
+                        />
+
+                      ) : (
+
+                        <Flex
+                          width="240px"
+                          height="170px"
+                          bg="gray.100"
+                          borderRadius="md"
+                          align="center"
+                          justify="center"
+                        >
+
+                          <Text color="gray.500">
+                            No Image
+                          </Text>
+
+                        </Flex>
+
+                      )}
+
+
+                      {/* INFORMATION */}
+
+                      <Box
+                        flex="1"
+                        minW="280px"
+                      >
+
+                        <Flex
+                          justify="space-between"
+                          align="center"
+                          mb={3}
+                          gap={3}
+                          wrap="wrap"
+                        >
+
+                          <Heading
+                            size="md"
+                            color="blue.900"
+                          >
+                            Apartment{" "}
+                            {apartment.unit}
+                          </Heading>
+
+                          <Box
+                            bg="green.100"
+                            color="green.700"
+                            px={3}
+                            py={1}
+                            borderRadius="full"
+                            fontSize="sm"
+                            fontWeight="bold"
+                          >
+                            Listed
+                          </Box>
+
+                        </Flex>
+
 
                         <Text
-                          color="gray.500"
-                          fontSize="sm"
+                          color="gray.600"
+                          mb={1}
                         >
-                          Uploaded:{" "}
-                          {document.uploadedAt
-                            ? new Date(
-                                document.uploadedAt
-                              ).toLocaleDateString()
-                            : "Unknown"}
+                          Building:{" "}
+                          {apartment.building?.name ||
+                            apartment.buildingInfo?.name ||
+                            "Unknown"}
                         </Text>
+
+
+                        <Text
+                          fontSize="xl"
+                          fontWeight="bold"
+                          color="blue.700"
+                          mb={2}
+                        >
+                          ৳
+                          {Number(
+                            apartment.rent
+                          ).toLocaleString()}
+                          {" / month"}
+                        </Text>
+
+
+                        <Text
+                          color="gray.600"
+                          mb={1}
+                        >
+                          Available From:{" "}
+                          {apartment.availableFrom
+                            ? new Date(
+                                apartment.availableFrom
+                              ).toLocaleDateString()
+                            : "Not specified"}
+                        </Text>
+
+
+                        <Text
+                          color="gray.600"
+                          mb={3}
+                        >
+                          {apartment.bedrooms} bedrooms
+                          {" • "}
+                          {apartment.bathrooms} bathrooms
+                          {" • "}
+                          {apartment.squareFeet} sq ft
+                        </Text>
+
+
+                        {apartment.listingDescription && (
+
+                          <Text
+                            color="gray.600"
+                            fontSize="sm"
+                            mb={4}
+                          >
+                            {apartment.listingDescription}
+                          </Text>
+
+                        )}
+
+
+                        {/* ACTIONS */}
+
+                        <HStack
+                          gap={3}
+                          flexWrap="wrap"
+                        >
+
+                          <Button
+                            colorPalette="blue"
+                            size="sm"
+                            onClick={() =>
+                              startEditingListing(
+                                apartment
+                              )
+                            }
+                          >
+                            Edit Listing
+                          </Button>
+
+                          <Button
+                            colorPalette="red"
+                            size="sm"
+                            onClick={() =>
+                              handleRemoveListing(
+                                apartment._id
+                              )
+                            }
+                          >
+                            Remove Listing
+                          </Button>
+
+                        </HStack>
 
                       </Box>
 
-                      <Flex
-                        gap={3}
-                        wrap="wrap"
-                      >
-
-                        <Button
-                          colorPalette="blue"
-                          onClick={() =>
-                            handleViewDocument(
-                              document._id
-                            )
-                          }
-                        >
-                          View
-                        </Button>
-
-                        <Button
-                          colorPalette="red"
-                          onClick={() =>
-                            handleDeleteDocument(
-                              document._id
-                            )
-                          }
-                        >
-                          Delete
-                        </Button>
-
-                      </Flex>
-
                     </Flex>
-                  )
-                )}
 
-              </VStack>
-            )}
+                  </Box>
 
-          </Box>
+                )
+              )}
 
-          {/* =====================================================
-          EXPENSES
-          ====================================================== */}
+            </VStack>
 
-          <Box
-            bg="white"
-            p={8}
-            borderRadius="xl"
-            boxShadow="md"
-            mb={8}
+          )}
+
+        </Box>
+
+
+        {/* =====================================================
+            LEGAL DOCUMENTS
+        ====================================================== */}
+
+        <Box
+          bg="white"
+          p={{ base: 5, md: 8 }}
+          borderRadius="xl"
+          boxShadow="md"
+          mb={8}
+        >
+
+          <Flex
+            justify="space-between"
+            align="center"
+            mb={6}
+            wrap="wrap"
+            gap={3}
           >
 
-            <Flex
-              justify="space-between"
-              align="center"
-              mb={6}
+            <Box>
+
+              <Heading
+                size="md"
+                color="blue.900"
+              >
+                Legal Documents
+              </Heading>
+
+              <Text
+                color="gray.500"
+                mt={1}
+              >
+                Store tenant NIDs, rental leases
+                and other legal documents.
+              </Text>
+
+            </Box>
+
+
+            <Button
+              colorPalette="blue"
+              onClick={() => {
+
+                const nextState =
+                  !showDocumentForm;
+
+                setShowDocumentForm(
+                  nextState
+                );
+
+                if (nextState) {
+                  fetchTenants();
+                }
+
+              }}
             >
+              {showDocumentForm
+                ? "Cancel"
+                : "Add Document"}
+            </Button>
+
+          </Flex>
+
+
+          {/* DOCUMENT FORM */}
+
+          {showDocumentForm && (
+
+            <Box
+              bg="gray.50"
+              p={6}
+              borderRadius="lg"
+              mb={8}
+              border="1px solid"
+              borderColor="gray.200"
+            >
+
+              <Heading
+                size="sm"
+                color="blue.900"
+                mb={5}
+              >
+                Upload Legal Document
+              </Heading>
+
+
+              <form
+                onSubmit={
+                  handleUploadDocument
+                }
+              >
+
+                <VStack
+                  align="stretch"
+                  gap={5}
+                >
+
+                  <Box>
+
+                    <Text
+                      mb={2}
+                      fontWeight="semibold"
+                    >
+                      Tenant
+                    </Text>
+
+                    <Box
+                      as="select"
+                      name="tenantId"
+                      value={
+                        documentForm.tenantId
+                      }
+                      onChange={
+                        handleDocumentInputChange
+                      }
+                      w="100%"
+                      h="40px"
+                      px={3}
+                      borderRadius="md"
+                      border="1px solid"
+                      borderColor="gray.300"
+                      bg="white"
+                      required
+                    >
+
+                      <option value="">
+                        Select a tenant
+                      </option>
+
+                      {tenants.map(
+                        (tenant) => (
+                          <option
+                            key={tenant._id}
+                            value={tenant._id}
+                          >
+                            {tenant.first_name}{" "}
+                            {tenant.last_name} -{" "}
+                            {tenant.email}
+                          </option>
+                        )
+                      )}
+
+                    </Box>
+
+                  </Box>
+
+
+                  <Box>
+
+                    <Text
+                      mb={2}
+                      fontWeight="semibold"
+                    >
+                      Document Name
+                    </Text>
+
+                    <Input
+                      name="documentName"
+                      placeholder="Example: Tenant NID"
+                      value={
+                        documentForm.documentName
+                      }
+                      onChange={
+                        handleDocumentInputChange
+                      }
+                      bg="white"
+                      required
+                    />
+
+                  </Box>
+
+
+                  <Box>
+
+                    <Text
+                      mb={2}
+                      fontWeight="semibold"
+                    >
+                      Document File
+                    </Text>
+
+                    <Input
+                      id="legal-document-file"
+                      type="file"
+                      accept=".pdf,.jpg,.jpeg,.png"
+                      onChange={
+                        handleDocumentFileChange
+                      }
+                      bg="white"
+                      p={1}
+                      required
+                    />
+
+                  </Box>
+
+
+                  <Button
+                    type="submit"
+                    colorPalette="green"
+                    loading={
+                      documentLoading
+                    }
+                  >
+                    Upload Document
+                  </Button>
+
+                </VStack>
+
+              </form>
+
+            </Box>
+
+          )}
+
+
+          {/* DOCUMENT LIST */}
+
+          {documents.length === 0 ? (
+
+            <Box
+              p={8}
+              textAlign="center"
+              border="1px dashed"
+              borderColor="gray.300"
+              borderRadius="lg"
+            >
+
+              <Text color="gray.500">
+                No legal documents have
+                been uploaded yet.
+              </Text>
+
+            </Box>
+
+          ) : (
+
+            <VStack
+              align="stretch"
+              gap={4}
+            >
+
+              {documents.map(
+                (document) => (
+
+                  <Flex
+                    key={document._id}
+                    justify="space-between"
+                    align="center"
+                    gap={5}
+                    p={5}
+                    border="1px solid"
+                    borderColor="gray.200"
+                    borderRadius="lg"
+                    wrap="wrap"
+                  >
+
+                    <Box flex="1">
+
+                      <Text
+                        fontWeight="bold"
+                        fontSize="lg"
+                      >
+                        {document.documentName}
+                      </Text>
+
+                      <Text
+                        color="blue.700"
+                        fontWeight="semibold"
+                        mt={1}
+                      >
+                        {document.tenant
+                          ? `${document.tenant.first_name} ${document.tenant.last_name}`
+                          : "Tenant unavailable"}
+                      </Text>
+
+                      <Text
+                        color="gray.500"
+                        fontSize="sm"
+                        mt={1}
+                      >
+                        File:{" "}
+                        {document.originalFileName}
+                      </Text>
+
+                      <Text
+                        color="gray.500"
+                        fontSize="sm"
+                      >
+                        Uploaded:{" "}
+                        {document.uploadedAt
+                          ? new Date(
+                              document.uploadedAt
+                            ).toLocaleDateString()
+                          : "Unknown"}
+                      </Text>
+
+                    </Box>
+
+
+                    <Flex
+                      gap={3}
+                      wrap="wrap"
+                    >
+
+                      <Button
+                        colorPalette="blue"
+                        onClick={() =>
+                          handleViewDocument(
+                            document._id
+                          )
+                        }
+                      >
+                        View
+                      </Button>
+
+                      <Button
+                        colorPalette="red"
+                        onClick={() =>
+                          handleDeleteDocument(
+                            document._id
+                          )
+                        }
+                      >
+                        Delete
+                      </Button>
+
+                    </Flex>
+
+                  </Flex>
+
+                )
+              )}
+
+            </VStack>
+
+          )}
+
+        </Box>
+
+
+        {/* =====================================================
+            EXPENSES
+        ====================================================== */}
+
+        <Box
+          bg="white"
+          p={{ base: 5, md: 8 }}
+          borderRadius="xl"
+          boxShadow="md"
+          mb={8}
+        >
+
+          <Flex
+            justify="space-between"
+            align="center"
+            mb={6}
+          >
+
+            <Box>
 
               <Heading
                 size="md"
@@ -2775,259 +3815,298 @@ const LandlordDashboard = () => {
                 Expense History
               </Heading>
 
-              <Button
-                colorPalette="blue"
-                onClick={() =>
-                  setShowExpenseForm(
-                    !showExpenseForm
-                  )
+              <Text
+                color="gray.500"
+                mt={1}
+              >
+                Track your property-related expenses.
+              </Text>
+
+            </Box>
+
+
+            <Button
+              colorPalette="blue"
+              onClick={() =>
+                setShowExpenseForm(
+                  !showExpenseForm
+                )
+              }
+            >
+              {showExpenseForm
+                ? "Cancel"
+                : "Add Expense"}
+            </Button>
+
+          </Flex>
+
+
+          {/* EXPENSE FORM */}
+
+          {showExpenseForm && (
+
+            <Box
+              bg="gray.50"
+              p={6}
+              borderRadius="lg"
+              mb={8}
+              border="1px solid"
+              borderColor="gray.200"
+            >
+
+              <Heading
+                size="sm"
+                color="blue.900"
+                mb={5}
+              >
+                Add New Expense
+              </Heading>
+
+
+              <form
+                onSubmit={
+                  handleAddExpense
                 }
               >
-                {showExpenseForm
-                  ? "Cancel"
-                  : "Add Expense"}
-              </Button>
 
-            </Flex>
-
-            {/* ADD EXPENSE FORM */}
-
-            {showExpenseForm && (
-              <Box
-                bg="gray.50"
-                p={6}
-                borderRadius="lg"
-                mb={8}
-                border="1px solid"
-                borderColor="gray.200"
-              >
-
-                <Heading
-                  size="sm"
-                  color="blue.900"
-                  mb={5}
-                >
-                  Add New Expense
-                </Heading>
-
-                <form
-                  onSubmit={
-                    handleAddExpense
-                  }
+                <VStack
+                  align="stretch"
+                  gap={5}
                 >
 
-                  <VStack
-                    align="stretch"
-                    gap={5}
-                  >
+                  <Box>
 
-                    <Box>
-                      <Text
-                        mb={2}
-                        fontWeight="semibold"
-                      >
-                        Building
-                      </Text>
-
-                      <Box
-                        as="select"
-                        name="buildingId"
-                        value={
-                          expenseForm.buildingId
-                        }
-                        onChange={
-                          handleExpenseInputChange
-                        }
-                        w="100%"
-                        h="40px"
-                        px={3}
-                        borderRadius="md"
-                        border="1px solid"
-                        borderColor="gray.300"
-                        bg="white"
-                        required
-                      >
-
-                        <option value="">
-                          Select a building
-                        </option>
-
-                        {landlord.buildings?.map(
-                          (building) => (
-                            <option
-                              key={
-                                building._id
-                              }
-                              value={
-                                building._id
-                              }
-                            >
-                              {building.name}
-                            </option>
-                          )
-                        )}
-
-                      </Box>
-                    </Box>
-
-                    <Box>
-                      <Text
-                        mb={2}
-                        fontWeight="semibold"
-                      >
-                        Amount (৳)
-                      </Text>
-
-                      <Input
-                        type="number"
-                        name="amount"
-                        placeholder="Enter amount"
-                        value={
-                          expenseForm.amount
-                        }
-                        onChange={
-                          handleExpenseInputChange
-                        }
-                        min="1"
-                        required
-                        bg="white"
-                      />
-                    </Box>
-
-                    <Box>
-                      <Text
-                        mb={2}
-                        fontWeight="semibold"
-                      >
-                        Reason
-                      </Text>
-
-                      <Textarea
-                        name="reason"
-                        placeholder="Why did you spend this money?"
-                        value={
-                          expenseForm.reason
-                        }
-                        onChange={
-                          handleExpenseInputChange
-                        }
-                        required
-                        bg="white"
-                      />
-                    </Box>
-
-                    <Box>
-                      <Text
-                        mb={2}
-                        fontWeight="semibold"
-                      >
-                        Date
-                      </Text>
-
-                      <Input
-                        type="date"
-                        name="date"
-                        value={
-                          expenseForm.date
-                        }
-                        onChange={
-                          handleExpenseInputChange
-                        }
-                        bg="white"
-                      />
-                    </Box>
-
-                    <Button
-                      type="submit"
-                      colorPalette="green"
+                    <Text
+                      mb={2}
+                      fontWeight="semibold"
                     >
-                      Save Expense
-                    </Button>
+                      Building
+                    </Text>
 
-                  </VStack>
+                    <Box
+                      as="select"
+                      name="buildingId"
+                      value={
+                        expenseForm.buildingId
+                      }
+                      onChange={
+                        handleExpenseInputChange
+                      }
+                      w="100%"
+                      h="40px"
+                      px={3}
+                      borderRadius="md"
+                      border="1px solid"
+                      borderColor="gray.300"
+                      bg="white"
+                      required
+                    >
 
-                </form>
+                      <option value="">
+                        Select a building
+                      </option>
 
-              </Box>
-            )}
+                      {landlord.buildings?.map(
+                        (building) => (
+                          <option
+                            key={building._id}
+                            value={building._id}
+                          >
+                            {building.name}
+                          </option>
+                        )
+                      )}
 
-            {/* EXPENSE LIST */}
+                    </Box>
 
-            {expenses.length === 0 ? (
+                  </Box>
+
+
+                  <Box>
+
+                    <Text
+                      mb={2}
+                      fontWeight="semibold"
+                    >
+                      Amount (৳)
+                    </Text>
+
+                    <Input
+                      type="number"
+                      name="amount"
+                      placeholder="Enter amount"
+                      value={
+                        expenseForm.amount
+                      }
+                      onChange={
+                        handleExpenseInputChange
+                      }
+                      min="1"
+                      required
+                      bg="white"
+                    />
+
+                  </Box>
+
+
+                  <Box>
+
+                    <Text
+                      mb={2}
+                      fontWeight="semibold"
+                    >
+                      Reason
+                    </Text>
+
+                    <Textarea
+                      name="reason"
+                      placeholder="Why did you spend this money?"
+                      value={
+                        expenseForm.reason
+                      }
+                      onChange={
+                        handleExpenseInputChange
+                      }
+                      required
+                      bg="white"
+                    />
+
+                  </Box>
+
+
+                  <Box>
+
+                    <Text
+                      mb={2}
+                      fontWeight="semibold"
+                    >
+                      Date
+                    </Text>
+
+                    <Input
+                      type="date"
+                      name="date"
+                      value={
+                        expenseForm.date
+                      }
+                      onChange={
+                        handleExpenseInputChange
+                      }
+                      bg="white"
+                    />
+
+                  </Box>
+
+
+                  <Button
+                    type="submit"
+                    colorPalette="green"
+                  >
+                    Save Expense
+                  </Button>
+
+                </VStack>
+
+              </form>
+
+            </Box>
+
+          )}
+
+
+          {/* EXPENSE LIST */}
+
+          {expenses.length === 0 ? (
+
+            <Box
+              p={8}
+              textAlign="center"
+              border="1px dashed"
+              borderColor="gray.300"
+              borderRadius="lg"
+            >
+
               <Text color="gray.500">
                 No expenses recorded yet.
               </Text>
-            ) : (
-              <VStack
-                align="stretch"
-                gap={4}
-              >
 
-                {expenses.map(
-                  (expense) => (
-                    <Flex
-                      key={
-                        expense._id
-                      }
-                      justify="space-between"
-                      align="center"
-                      p={5}
-                      border="1px solid"
-                      borderColor="gray.200"
-                      borderRadius="lg"
-                    >
+            </Box>
 
-                      <Box>
+          ) : (
 
-                        <Text fontWeight="bold">
-                          {expense.reason}
-                        </Text>
+            <VStack
+              align="stretch"
+              gap={4}
+            >
 
-                        <Text
-                          color="gray.500"
-                          fontSize="sm"
-                        >
-                          {expense.building?.name ||
-                            "No building specified"}
-                        </Text>
+              {expenses.map(
+                (expense) => (
 
-                        <Text
-                          color="gray.500"
-                          fontSize="sm"
-                        >
-                          {expense.date
-                            ? new Date(
-                                expense.date
-                              ).toLocaleDateString()
-                            : "No date"}
-                        </Text>
+                  <Flex
+                    key={expense._id}
+                    justify="space-between"
+                    align="center"
+                    p={5}
+                    border="1px solid"
+                    borderColor="gray.200"
+                    borderRadius="lg"
+                  >
 
-                      </Box>
+                    <Box>
 
-                      <Text
-                        fontWeight="bold"
-                        color="green.600"
-                        fontSize="lg"
-                      >
-                        ৳
-                        {Number(
-                          expense.amount
-                        ).toLocaleString()}
+                      <Text fontWeight="bold">
+                        {expense.reason}
                       </Text>
 
-                    </Flex>
-                  )
-                )}
+                      <Text
+                        color="gray.500"
+                        fontSize="sm"
+                      >
+                        {expense.building?.name ||
+                          "No building specified"}
+                      </Text>
 
-              </VStack>
-            )}
+                      <Text
+                        color="gray.500"
+                        fontSize="sm"
+                      >
+                        {expense.date
+                          ? new Date(
+                              expense.date
+                            ).toLocaleDateString()
+                          : "No date"}
+                      </Text>
 
-          </Box>
+                    </Box>
+
+
+                    <Text
+                      fontWeight="bold"
+                      color="green.600"
+                      fontSize="lg"
+                    >
+                      ৳
+                      {Number(
+                        expense.amount
+                      ).toLocaleString()}
+                    </Text>
+
+                  </Flex>
+
+                )
+              )}
+
+            </VStack>
+
+          )}
 
         </Box>
+
       </Box>
-    </>
-  );
+
+    </Box>
+  </>
+);
 };
 
 export default LandlordDashboard;
