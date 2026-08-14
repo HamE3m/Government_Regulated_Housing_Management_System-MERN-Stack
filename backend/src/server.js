@@ -11,6 +11,7 @@ import tenantRoutes from './routes/tenantRoutes.js';
 import expenseRoutes from './routes/expenseRoutes.js';
 import {connectDB} from './config/db.js';
 import dotenv from 'dotenv';
+import legalDocumentRoutes from './routes/legalDocumentRoute.js';
 
 dotenv.config();
 
@@ -28,6 +29,7 @@ app.use("/api/apartments", apartmentRoutes);
 app.use("/api/landlords", landlordRoutes);
 app.use("/api/tenants", tenantRoutes);
 app.use("/api/expenses", expenseRoutes);
+app.use("/api/documents", legalDocumentRoutes);
 
 connectDB().then(() => {
     app.listen(PORT, () => {
