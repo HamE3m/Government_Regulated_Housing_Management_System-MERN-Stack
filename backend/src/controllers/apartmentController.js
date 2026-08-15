@@ -225,14 +225,7 @@ export async function createApartmentListing(req, res) {
             listingDescription,
             availableFrom
         } = req.body;
-
-        // Required fields
-        if (
-            !apartmentId ||
-            !landlordId ||
-            rent === undefined ||
-            !availableFrom
-        ) {
+        if (!apartmentId || !landlordId || rent === undefined || !availableFrom) {
             return res.status(400).json({
                 success: false,
                 message:
@@ -240,9 +233,8 @@ export async function createApartmentListing(req, res) {
             });
         }
 
-        // Find apartment
+        // Check if Apartment exists
         const apartment = await Apartment.findById(apartmentId);
-
         if (!apartment) {
             return res.status(404).json({
                 success: false,
@@ -250,7 +242,7 @@ export async function createApartmentListing(req, res) {
             });
         }
 
-        // Check apartment ownership
+        // Check owner
         if (
             !apartment.owner ||
             apartment.owner.toString() !== landlordId
@@ -261,7 +253,7 @@ export async function createApartmentListing(req, res) {
             });
         }
 
-        // Check rent
+        // Check if rent negative
         if (rent <= 0) {
             return res.status(400).json({
                 success: false,
@@ -269,9 +261,8 @@ export async function createApartmentListing(req, res) {
             });
         }
 
-        // Validate availability date
+        // Check Availability Date
         const availabilityDate = new Date(availableFrom);
-
         if (isNaN(availabilityDate.getTime())) {
             return res.status(400).json({
                 success: false,
@@ -279,7 +270,7 @@ export async function createApartmentListing(req, res) {
             });
         }
 
-        // Check whether already listed
+        // Check if apartment is already listed
         if (apartment.listingStatus === "listed") {
             return res.status(400).json({
                 success: false,
@@ -293,7 +284,6 @@ export async function createApartmentListing(req, res) {
         apartment.listingDescription = listingDescription || "";
         apartment.availableFrom = availabilityDate;
         apartment.listingStatus = "listed";
-
         await apartment.save();
         res.status(200).json({
             success: true,
@@ -320,15 +310,13 @@ export async function updateApartmentListing(req, res) {
             landlordId
         } = req.body;
         const apartmentId = req.params.id;
-
         if (!apartmentId || !landlordId) {
             return res.status(400).json({
                 success: false,
                 message: "Apartment ID and landlord ID are required"
             });
         }
-
-        // Find apartment
+        // Check if Apartment exists
         const apartment = await Apartment.findById(apartmentId);
         if (!apartment) {
             return res.status(404).json({
@@ -337,11 +325,8 @@ export async function updateApartmentListing(req, res) {
             });
         }
 
-        // Check ownership
-        if (
-            !apartment.owner ||
-            apartment.owner.toString() !== landlordId
-        ) {
+        // Check owner
+        if ( !apartment.owner || apartment.owner.toString() !== landlordId) {
             return res.status(403).json({
                 success: false,
                 message: "This apartment does not belong to this landlord"
@@ -356,7 +341,7 @@ export async function updateApartmentListing(req, res) {
             });
         }
 
-        // Update rent
+        // Update listing rent
         if (rent !== undefined) {
             if (rent <= 0) {
                 return res.status(400).json({
@@ -367,17 +352,17 @@ export async function updateApartmentListing(req, res) {
             apartment.rent = rent;
         }
 
-        // Update images
+        // Update listing images
         if (images !== undefined) {
             apartment.images = images;
         }
 
-        // Update description
+        // Update listing description
         if (listingDescription !== undefined) {
             apartment.listingDescription = listingDescription;
         }
 
-        // Update availability date
+        // Update listing availability date
         if (availableFrom !== undefined) {
             const availabilityDate = new Date(availableFrom);
             if (isNaN(availabilityDate.getTime())) {
@@ -390,7 +375,6 @@ export async function updateApartmentListing(req, res) {
         }
 
         await apartment.save();
-
         res.status(200).json({
             success: true,
             message: "Apartment listing updated successfully",
@@ -398,7 +382,6 @@ export async function updateApartmentListing(req, res) {
         });
     } catch (error) {
         console.error(error);
-
         res.status(500).json({
             success: false,
             message: "Server error"
@@ -409,9 +392,7 @@ export async function updateApartmentListing(req, res) {
 
 export async function removeApartmentListing(req, res) {
     try {
-        const {
-            landlordId
-        } = req.body;
+        const {landlordId} = req.body;
         const apartmentId = req.params.id;
         if (!apartmentId || !landlordId) {
             return res.status(400).json({
@@ -419,7 +400,8 @@ export async function removeApartmentListing(req, res) {
                 message: "Apartment ID and landlord ID are required"
             });
         }
-        // Find apartment
+
+        // Check if Apartment exists
         const apartment = await Apartment.findById(apartmentId);
         if (!apartment) {
             return res.status(404).json({
@@ -429,17 +411,14 @@ export async function removeApartmentListing(req, res) {
         }
 
         // Check ownership
-        if (
-            !apartment.owner ||
-            apartment.owner.toString() !== landlordId
-        ) {
+        if ( !apartment.owner || apartment.owner.toString() !== landlordId) {
             return res.status(403).json({
                 success: false,
                 message: "This apartment does not belong to this landlord"
             });
         }
 
-        // Check listing
+        // Check if apartment already listed
         if (apartment.listingStatus !== "listed") {
             return res.status(400).json({
                 success: false,
@@ -447,7 +426,7 @@ export async function removeApartmentListing(req, res) {
             });
         }
 
-        // Remove listing
+        // Remove apartment from listing
         apartment.listingStatus = "not_listed";
         apartment.images = [];
         apartment.listingDescription = "";
@@ -471,205 +450,103 @@ export async function getRentalListings(req, res) {
     try {
         const {
             name,
-
             // Bedroom range
             minBedrooms,
             maxBedrooms,
-
             // Bathroom range
             minBathrooms,
             maxBathrooms,
-
             // Area range
             minArea,
             maxArea,
-
             verificationStatus,
-
             // Rent range
             minRent,
             maxRent,
-
             availableFrom
         } = req.query;
 
-
-        // =====================================================
-        // APARTMENT FILTER
-        // =====================================================
-
+        //Filter listed apartments
         const apartmentFilter = {
             listingStatus: "listed"
         };
 
-
-        // =====================================================
-        // BEDROOM FILTER
-        // =====================================================
-
-        if (
-            minBedrooms !== undefined ||
-            maxBedrooms !== undefined
-        ) {
+        // Bedroom filter
+        if ( minBedrooms !== undefined || maxBedrooms !== undefined) {
             apartmentFilter.bedrooms = {};
-
-            if (
-                minBedrooms !== undefined &&
-                minBedrooms !== ""
-            ) {
-                apartmentFilter.bedrooms.$gte =
-                    Number(minBedrooms);
+            if ( minBedrooms !== undefined && minBedrooms !== "") {
+                apartmentFilter.bedrooms.$gte = Number(minBedrooms);
             }
-
-            if (
-                maxBedrooms !== undefined &&
-                maxBedrooms !== ""
-            ) {
-                apartmentFilter.bedrooms.$lte =
-                    Number(maxBedrooms);
+            if ( maxBedrooms !== undefined && maxBedrooms !== "") {
+                apartmentFilter.bedrooms.$lte = Number(maxBedrooms);
             }
         }
 
-
-        // =====================================================
-        // BATHROOM FILTER
-        // =====================================================
-
-        if (
-            minBathrooms !== undefined ||
-            maxBathrooms !== undefined
-        ) {
+        // Bathroom filter
+        if ( minBathrooms !== undefined || maxBathrooms !== undefined) {
             apartmentFilter.bathrooms = {};
-
-            if (
-                minBathrooms !== undefined &&
-                minBathrooms !== ""
+            if ( minBathrooms !== undefined && minBathrooms !== ""
             ) {
-                apartmentFilter.bathrooms.$gte =
-                    Number(minBathrooms);
+                apartmentFilter.bathrooms.$gte = Number(minBathrooms);
             }
-
-            if (
-                maxBathrooms !== undefined &&
-                maxBathrooms !== ""
+            if ( maxBathrooms !== undefined && maxBathrooms !== ""
             ) {
-                apartmentFilter.bathrooms.$lte =
-                    Number(maxBathrooms);
+                apartmentFilter.bathrooms.$lte = Number(maxBathrooms);
             }
         }
 
-
-        // =====================================================
-        // AREA FILTER
-        // =====================================================
-
-        if (
-            minArea !== undefined ||
-            maxArea !== undefined
-        ) {
+        // Filter by area
+        if ( minArea !== undefined || maxArea !== undefined) {
             apartmentFilter.squareFeet = {};
-
-            if (
-                minArea !== undefined &&
-                minArea !== ""
-            ) {
-                apartmentFilter.squareFeet.$gte =
-                    Number(minArea);
+            if ( minArea !== undefined && minArea !== "") {
+                apartmentFilter.squareFeet.$gte = Number(minArea);
             }
-
-            if (
-                maxArea !== undefined &&
-                maxArea !== ""
-            ) {
-                apartmentFilter.squareFeet.$lte =
-                    Number(maxArea);
+            if ( maxArea !== undefined && maxArea !== "") {
+                apartmentFilter.squareFeet.$lte = Number(maxArea);
             }
         }
 
-
-        // =====================================================
-        // RENT FILTER
-        // =====================================================
-
-        if (
-            minRent !== undefined ||
-            maxRent !== undefined
-        ) {
+        // Filter by rent
+        if ( minRent !== undefined || maxRent !== undefined) {
             apartmentFilter.rent = {};
-
-            if (
-                minRent !== undefined &&
-                minRent !== ""
-            ) {
-                apartmentFilter.rent.$gte =
-                    Number(minRent);
+            if ( minRent !== undefined && minRent !== "") {
+                apartmentFilter.rent.$gte = Number(minRent);
             }
-
-            if (
-                maxRent !== undefined &&
-                maxRent !== ""
+            if ( maxRent !== undefined && maxRent !== ""
             ) {
-                apartmentFilter.rent.$lte =
-                    Number(maxRent);
+                apartmentFilter.rent.$lte = Number(maxRent);
             }
         }
 
-
-        // =====================================================
-        // AVAILABLE FROM FILTER
-        // =====================================================
-
-        if (
-            availableFrom !== undefined &&
-            availableFrom !== ""
-        ) {
+        // Filter by availability date
+        if ( availableFrom !== undefined && availableFrom !== "") {
             const availabilityDate =
                 new Date(availableFrom);
-
             if (isNaN(availabilityDate.getTime())) {
                 return res.status(400).json({
                     success: false,
                     message: "Invalid availability date"
                 });
             }
-
-            apartmentFilter.availableFrom = {
-                $gte: availabilityDate
-            };
+            apartmentFilter.availableFrom = {$gte: availabilityDate};
         }
 
-
-        // =====================================================
-        // FIND APARTMENTS
-        // =====================================================
-
-        const apartments = await Apartment.find(
-            apartmentFilter
-        )
+        // Find apartments with applied filters
+        const apartments = await Apartment.find(apartmentFilter)
             .populate(
                 "building",
                 "name address holdingNumber total_apartments verificationStatus"
             )
             .populate(
                 "owner",
-                "first_name last_name"
+                "first_name last_name phone email"
             );
 
-
-        // =====================================================
-        // BUILDING-RELATED FILTERING
-        // =====================================================
-
+        //Filter by Building
         let filteredApartments = apartments;
 
-
-        // -----------------------------------------------------
-        // BUILDING NAME
-        // -----------------------------------------------------
-
-        if (
-            name !== undefined &&
-            name.trim() !== ""
+        //Name
+        if ( name !== undefined && name.trim() !== ""
         ) {
             filteredApartments =
                 filteredApartments.filter(
@@ -682,15 +559,8 @@ export async function getRentalListings(req, res) {
                 );
         }
 
-
-        // -----------------------------------------------------
-        // VERIFICATION STATUS
-        // -----------------------------------------------------
-
-        if (
-            verificationStatus !== undefined &&
-            verificationStatus !== ""
-        ) {
+        // Verification Status
+        if ( verificationStatus !== undefined && verificationStatus !== "") {
             filteredApartments =
                 filteredApartments.filter(
                     apartment =>
@@ -700,23 +570,15 @@ export async function getRentalListings(req, res) {
                 );
         }
 
-
-        // =====================================================
-        // RESPONSE
-        // =====================================================
-
         res.status(200).json({
             success: true,
             apartments: filteredApartments
         });
-
     } catch (error) {
-
         console.error(
             "Error fetching rental listings:",
             error
         );
-
         res.status(500).json({
             success: false,
             message: "Server error"

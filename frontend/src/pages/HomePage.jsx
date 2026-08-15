@@ -1,422 +1,222 @@
-import {
-    Box,
-    Button,
-    Flex,
-    Grid,
-    Heading,
-    HStack,
-    Image,
-    Input,
-    Text,
-    VStack
-} from "@chakra-ui/react";
+import {Box,Button,Flex,Grid,Heading,HStack,Image,Input,Text,VStack} from "@chakra-ui/react";
 
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 
-
 const HomePage = () => {
-
     const navigate = useNavigate();
 
-
-    // =========================================================
-    // USER
-    // =========================================================
-
+    // User
     const [loggedInUser, setLoggedInUser] = useState(null);
     const [userType, setUserType] = useState(null);
-
-
-    // =========================================================
-    // APARTMENT LISTINGS
-    // =========================================================
+    // Apartment listings
 
     const [listings, setListings] = useState([]);
     const [loading, setLoading] = useState(true);
+    const [imageIndexes, setImageIndexes] = useState({});
 
-
-    // =========================================================
-    // EXPANDED LISTING
-    // =========================================================
-
+    // Expand listing details
     const [expandedListing, setExpandedListing] = useState(null);
 
-
-    // =========================================================
-    // FILTERS
-    // =========================================================
-
+    // Filters
     const initialFilters = {
         name: "",
-
         minBedrooms: "",
         maxBedrooms: "",
-
         minBathrooms: "",
         maxBathrooms: "",
-
         minArea: "",
         maxArea: "",
-
         verificationStatus: "",
-
         minRent: "",
         maxRent: "",
-
         availableFrom: ""
     };
 
-
     const [filters, setFilters] = useState(initialFilters);
 
-
-    // =========================================================
-    // INITIAL LOAD
-    // =========================================================
-
     useEffect(() => {
-
         checkLoggedInUser();
-
         fetchListings(initialFilters);
-
     }, []);
 
-
-    // =========================================================
-    // CHECK LOGGED IN USER
-    // =========================================================
-
+    //Check if user logged in
     const checkLoggedInUser = () => {
-
         const landlord = localStorage.getItem("landlord");
-
         if (landlord) {
-
             setLoggedInUser(JSON.parse(landlord));
             setUserType("landlord");
-
             return;
         }
-
 
         const tenant = localStorage.getItem("tenant");
-
         if (tenant) {
-
             setLoggedInUser(JSON.parse(tenant));
             setUserType("tenant");
-
             return;
         }
-
 
         const auditor = localStorage.getItem("auditor");
-
         if (auditor) {
-
             setLoggedInUser(JSON.parse(auditor));
             setUserType("auditor");
-
             return;
         }
-
 
         setLoggedInUser(null);
         setUserType(null);
     };
 
 
-    // =========================================================
-    // FETCH LISTINGS
-    // =========================================================
-
+    // Fetch listings by filter
     const fetchListings = async (filterValues) => {
-
         try {
-
             setLoading(true);
-
             const params = new URLSearchParams();
-
-
-            // -------------------------------------------------
-            // BUILDING NAME
-            // -------------------------------------------------
-
+            //Building Name
             if (filterValues.name.trim() !== "") {
-
                 params.append(
                     "name",
                     filterValues.name.trim()
                 );
-
             }
-
-
-            // -------------------------------------------------
-            // BEDROOMS
-            // -------------------------------------------------
-
+            // Bedrooms
             if (filterValues.minBedrooms !== "") {
-
                 params.append(
                     "minBedrooms",
                     filterValues.minBedrooms
                 );
-
             }
-
-
             if (filterValues.maxBedrooms !== "") {
-
                 params.append(
                     "maxBedrooms",
                     filterValues.maxBedrooms
                 );
-
             }
-
-
-            // -------------------------------------------------
-            // BATHROOMS
-            // -------------------------------------------------
-
+            // Bathrooms
             if (filterValues.minBathrooms !== "") {
-
                 params.append(
                     "minBathrooms",
                     filterValues.minBathrooms
                 );
-
             }
-
-
             if (filterValues.maxBathrooms !== "") {
-
                 params.append(
                     "maxBathrooms",
                     filterValues.maxBathrooms
                 );
-
             }
-
-
-            // -------------------------------------------------
-            // AREA
-            // -------------------------------------------------
-
+            // Area
             if (filterValues.minArea !== "") {
-
                 params.append(
                     "minArea",
                     filterValues.minArea
                 );
-
             }
-
-
             if (filterValues.maxArea !== "") {
-
                 params.append(
                     "maxArea",
                     filterValues.maxArea
                 );
-
             }
-
-
-            // -------------------------------------------------
-            // VERIFICATION STATUS
-            // -------------------------------------------------
-
-            if (
-                filterValues.verificationStatus !== ""
-            ) {
-
+            // Verification Status
+            if (filterValues.verificationStatus !== "") {
                 params.append(
                     "verificationStatus",
                     filterValues.verificationStatus
                 );
-
             }
-
-
-            // -------------------------------------------------
-            // RENT
-            // -------------------------------------------------
-
+            // Rent
             if (filterValues.minRent !== "") {
-
                 params.append(
                     "minRent",
                     filterValues.minRent
                 );
-
             }
-
-
             if (filterValues.maxRent !== "") {
-
                 params.append(
                     "maxRent",
                     filterValues.maxRent
                 );
-
             }
-
-
-            // -------------------------------------------------
-            // AVAILABLE FROM
-            // -------------------------------------------------
-
+            // Available From
             if (filterValues.availableFrom !== "") {
-
                 params.append(
                     "availableFrom",
                     filterValues.availableFrom
                 );
-
             }
-
-
-            // -------------------------------------------------
             // API URL
-            // -------------------------------------------------
-
             const queryString = params.toString();
-
-
             const url =
                 queryString.length > 0
                     ? `http://localhost:5001/api/apartments/rental-listings?${queryString}`
                     : "http://localhost:5001/api/apartments/rental-listings";
 
-
             const response = await fetch(url);
-
-
             if (!response.ok) {
-
                 throw new Error(
                     `HTTP error: ${response.status}`
                 );
-
             }
 
-
             const data = await response.json();
-
-
             if (data.success) {
-
                 setListings(
                     data.apartments || []
                 );
-
             } else {
-
                 setListings([]);
-
             }
-
         } catch (error) {
-
             console.error(
                 "Error fetching apartment listings:",
                 error
             );
-
             setListings([]);
-
         } finally {
-
             setLoading(false);
-
         }
-
     };
 
-
-    // =========================================================
     // APPLY FILTERS
-    // =========================================================
-
     const applyFilters = () => {
-
         fetchListings(filters);
-
     };
 
-
-    // =========================================================
     // CLEAR FILTERS
-    // =========================================================
-
     const clearFilters = () => {
-
         setFilters(initialFilters);
-
         fetchListings(initialFilters);
-
     };
 
-
-    // =========================================================
     // LOGOUT
-    // =========================================================
-
     const logout = () => {
-
         localStorage.removeItem("landlord");
         localStorage.removeItem("tenant");
         localStorage.removeItem("auditor");
-
         setLoggedInUser(null);
         setUserType(null);
-
         navigate("/");
-
     };
 
 
-    // =========================================================
     // DASHBOARD
-    // =========================================================
-
     const goToDashboard = () => {
-
         if (userType === "landlord") {
-
             navigate("/LandlordDashboard");
-
         } else if (userType === "tenant") {
-
             navigate("/TenantDashboard");
-
         } else if (userType === "auditor") {
-
             navigate("/AuditorDashboard");
-
         }
-
     };
 
-
-    // =========================================================
     // DATE FORMATTER
-    // =========================================================
-
     const formatDate = (date) => {
-
         if (!date) {
-
             return "Available now";
-
         }
-
-
         return new Date(date).toLocaleDateString(
             "en-US",
             {
@@ -425,20 +225,10 @@ const HomePage = () => {
                 day: "numeric"
             }
         );
-
     };
 
 
-    // =========================================================
     // RANGE INPUT COMPONENT
-    // =========================================================
-    //
-    // This is NOT a slider.
-    //
-    // Min and Max are placed side-by-side.
-    //
-    // =========================================================
-
     const RangeInput = ({
         label,
         minValue,
@@ -448,11 +238,8 @@ const HomePage = () => {
         onMinChange,
         onMaxChange
     }) => {
-
         return (
-
             <Box mb={6}>
-
                 <Text
                     fontWeight="medium"
                     color="gray.700"
@@ -460,13 +247,10 @@ const HomePage = () => {
                 >
                     {label}
                 </Text>
-
-
                 <HStack
                     gap={3}
                     width="100%"
                 >
-
                     <Input
                         type="number"
                         placeholder={minPlaceholder}
@@ -477,8 +261,6 @@ const HomePage = () => {
                             )
                         }
                     />
-
-
                     <Input
                         type="number"
                         placeholder={maxPlaceholder}
@@ -489,32 +271,41 @@ const HomePage = () => {
                             )
                         }
                     />
-
                 </HStack>
-
             </Box>
-
         );
-
     };
 
+const nextImage = (apartmentId, totalImages) => {
+    setImageIndexes((prev) => {
+        const currentIndex = prev[apartmentId] || 0;
+        return {
+            ...prev,
+            [apartmentId]:
+                (currentIndex + 1) % totalImages
+        };
+    });
+};
 
-    // =========================================================
-    // RENDER
-    // =========================================================
+
+const previousImage = (apartmentId, totalImages) => {
+    setImageIndexes((prev) => {
+        const currentIndex = prev[apartmentId] || 0;
+        return {
+            ...prev,
+            [apartmentId]:
+                (currentIndex - 1 + totalImages) %
+                totalImages
+        };
+    });
+
+};
 
     return (
-
         <Box
             minH="100vh"
             bg="gray.100"
         >
-
-
-            {/* ================================================= */}
-            {/* NAVBAR */}
-            {/* ================================================= */}
-
             <Flex
                 bg="blue.900"
                 color="white"
@@ -528,7 +319,6 @@ const HomePage = () => {
                 flexWrap="wrap"
                 gap={4}
             >
-
                 <Heading
                     size="lg"
                     cursor="pointer"
@@ -536,12 +326,8 @@ const HomePage = () => {
                 >
                     Housing Portal
                 </Heading>
-
-
                 {!loggedInUser ? (
-
                     <HStack gap={3}>
-
                         <Button
                             bg="white"
                             color="blue.900"
@@ -551,8 +337,6 @@ const HomePage = () => {
                         >
                             Login
                         </Button>
-
-
                         <Button
                             bg="white"
                             color="blue.900"
@@ -562,16 +346,12 @@ const HomePage = () => {
                         >
                             Sign Up
                         </Button>
-
                     </HStack>
-
                 ) : (
-
                     <HStack
                         gap={3}
                         flexWrap="wrap"
                     >
-
                         <Button
                             bg="white"
                             color="blue.900"
@@ -579,26 +359,15 @@ const HomePage = () => {
                         >
                             Dashboard
                         </Button>
-
-
                         <Button
                             colorPalette="red"
                             onClick={logout}
                         >
                             Logout
                         </Button>
-
                     </HStack>
-
                 )}
-
             </Flex>
-
-
-            {/* ================================================= */}
-            {/* HERO */}
-            {/* ================================================= */}
-
             <Box
                 bg="blue.800"
                 color="white"
@@ -612,7 +381,6 @@ const HomePage = () => {
                 }}
                 textAlign="center"
             >
-
                 <Heading
                     size={{
                         base: "xl",
@@ -622,8 +390,6 @@ const HomePage = () => {
                 >
                     Find Your Next Home
                 </Heading>
-
-
                 <Text
                     fontSize={{
                         base: "md",
@@ -638,12 +404,6 @@ const HomePage = () => {
                 </Text>
 
             </Box>
-
-
-            {/* ================================================= */}
-            {/* MAIN CONTENT */}
-            {/* ================================================= */}
-
             <Box
                 maxW="1600px"
                 mx="auto"
@@ -652,7 +412,6 @@ const HomePage = () => {
                     md: 8
                 }}
             >
-
                 <Grid
                     templateColumns={{
                         base: "1fr",
@@ -661,12 +420,6 @@ const HomePage = () => {
                     gap={8}
                     alignItems="start"
                 >
-
-
-                    {/* ================================================= */}
-                    {/* FILTER SIDEBAR */}
-                    {/* ================================================= */}
-
                     <Box
                         bg="white"
                         borderRadius="xl"
@@ -686,7 +439,6 @@ const HomePage = () => {
                             lg: "auto"
                         }}
                     >
-
                         <Heading
                             size="md"
                             color="blue.900"
@@ -694,14 +446,7 @@ const HomePage = () => {
                         >
                             Search & Filter
                         </Heading>
-
-
-                        {/* ================================================= */}
-                        {/* BUILDING NAME */}
-                        {/* ================================================= */}
-
                         <Box mb={6}>
-
                             <Text
                                 fontWeight="medium"
                                 color="gray.700"
@@ -709,8 +454,6 @@ const HomePage = () => {
                             >
                                 Building Name
                             </Text>
-
-
                             <Input
                                 placeholder="Search building..."
                                 value={filters.name}
@@ -725,11 +468,6 @@ const HomePage = () => {
                             />
 
                         </Box>
-
-
-                        {/* ================================================= */}
-                        {/* BEDROOMS */}
-                        {/* ================================================= */}
 
                         <RangeInput
                             label="Bedrooms"
@@ -760,10 +498,6 @@ const HomePage = () => {
                         />
 
 
-                        {/* ================================================= */}
-                        {/* BATHROOMS */}
-                        {/* ================================================= */}
-
                         <RangeInput
                             label="Bathrooms"
                             minValue={
@@ -793,9 +527,6 @@ const HomePage = () => {
                         />
 
 
-                        {/* ================================================= */}
-                        {/* AREA */}
-                        {/* ================================================= */}
 
                         <Box mb={6}>
                         <Text
@@ -836,9 +567,6 @@ const HomePage = () => {
                         </Box>
 
 
-                        {/* ================================================= */}
-                        {/* VERIFICATION STATUS */}
-                        {/* ================================================= */}
 
                         <Box mb={6}>
 
@@ -895,9 +623,7 @@ const HomePage = () => {
                         </Box>
 
 
-                        {/* ================================================= */}
-                        {/* RENT */}
-                        {/* ================================================= */}
+
 
                         <Box mb={6}>
                         <Text
@@ -938,10 +664,6 @@ const HomePage = () => {
                         </Box>
 
 
-                        {/* ================================================= */}
-                        {/* AVAILABLE FROM */}
-                        {/* ================================================= */}
-
                         <Box mb={6}>
 
                             <Text
@@ -972,10 +694,6 @@ const HomePage = () => {
                         </Box>
 
 
-                        {/* ================================================= */}
-                        {/* FILTER BUTTONS */}
-                        {/* ================================================= */}
-
                         <VStack
                             width="100%"
                             gap={3}
@@ -1003,9 +721,6 @@ const HomePage = () => {
                     </Box>
 
 
-                    {/* ================================================= */}
-                    {/* APARTMENT LISTINGS */}
-                    {/* ================================================= */}
 
                     <Box>
 
@@ -1052,10 +767,6 @@ const HomePage = () => {
                         </Text>
 
 
-                        {/* ================================================= */}
-                        {/* LOADING */}
-                        {/* ================================================= */}
-
                         {loading && (
 
                             <Box
@@ -1076,10 +787,6 @@ const HomePage = () => {
 
                         )}
 
-
-                        {/* ================================================= */}
-                        {/* NO RESULTS */}
-                        {/* ================================================= */}
 
                         {!loading &&
                         listings.length === 0 && (
@@ -1113,11 +820,6 @@ const HomePage = () => {
 
                         )}
 
-
-                        {/* ================================================= */}
-                        {/* APARTMENT GRID */}
-                        {/* ================================================= */}
-
                         {!loading &&
                         listings.length > 0 && (
 
@@ -1150,28 +852,123 @@ const HomePage = () => {
                                         }}
                                     >
 
-                                        {/* IMAGE */}
+                                        {/* IMAGE CAROUSEL */}
 
                                         {apartment.images &&
-                                        apartment.images.length >
-                                            0 ? (
+                                        apartment.images.length > 0 ? (
 
-                                            <Image
-                                                src={
-                                                    apartment
-                                                        .images[0]
-                                                        .startsWith(
-                                                            "http"
-                                                        )
-                                                        ? apartment
-                                                              .images[0]
-                                                        : `http://localhost:5001/uploads/${apartment.images[0]}`
-                                                }
-                                                alt={`Apartment ${apartment.unit}`}
+                                            <Box
+                                                position="relative"
                                                 width="100%"
                                                 height="220px"
-                                                objectFit="cover"
-                                            />
+                                            >
+
+                                                <Image
+                                                    src={
+                                                        apartment.images[
+                                                            imageIndexes[apartment._id] || 0
+                                                        ].startsWith("http")
+                                                            ? apartment.images[
+                                                                imageIndexes[apartment._id] || 0
+                                                            ]
+                                                            : `http://localhost:5001/uploads/${
+                                                                apartment.images[
+                                                                    imageIndexes[apartment._id] || 0
+                                                                ]
+                                                            }`
+                                                    }
+                                                    alt={`Apartment ${apartment.unit}`}
+                                                    width="100%"
+                                                    height="220px"
+                                                    objectFit="cover"
+                                                />
+
+                                                {/* PREVIOUS BUTTON */}
+
+                                                {apartment.images.length > 1 && (
+
+                                                    <Button
+                                                        position="absolute"
+                                                        left="10px"
+                                                        top="50%"
+                                                        transform="translateY(-50%)"
+                                                        borderRadius="full"
+                                                        width="40px"
+                                                        height="40px"
+                                                        minWidth="40px"
+                                                        bg="blackAlpha.600"
+                                                        color="white"
+                                                        _hover={{
+                                                            bg: "blackAlpha.800"
+                                                        }}
+                                                        onClick={() =>
+                                                            previousImage(
+                                                                apartment._id,
+                                                                apartment.images.length
+                                                            )
+                                                        }
+                                                    >
+                                                        ‹
+                                                    </Button>
+
+                                                )}
+
+
+                                                {/* NEXT BUTTON */}
+
+                                                {apartment.images.length > 1 && (
+
+                                                    <Button
+                                                        position="absolute"
+                                                        right="10px"
+                                                        top="50%"
+                                                        transform="translateY(-50%)"
+                                                        borderRadius="full"
+                                                        width="40px"
+                                                        height="40px"
+                                                        minWidth="40px"
+                                                        bg="blackAlpha.600"
+                                                        color="white"
+                                                        _hover={{
+                                                            bg: "blackAlpha.800"
+                                                        }}
+                                                        onClick={() =>
+                                                            nextImage(
+                                                                apartment._id,
+                                                                apartment.images.length
+                                                            )
+                                                        }
+                                                    >
+                                                        ›
+                                                    </Button>
+
+                                                )}
+
+
+                                                {/* IMAGE COUNTER */}
+
+                                                {apartment.images.length > 1 && (
+
+                                                    <Box
+                                                        position="absolute"
+                                                        bottom="10px"
+                                                        left="50%"
+                                                        transform="translateX(-50%)"
+                                                        bg="blackAlpha.700"
+                                                        color="white"
+                                                        px={3}
+                                                        py={1}
+                                                        borderRadius="full"
+                                                        fontSize="xs"
+                                                    >
+                                                        {(imageIndexes[apartment._id] || 0) + 1}
+                                                        {" / "}
+                                                        {apartment.images.length}
+                                                    </Box>
+
+                                                )}
+
+                                            </Box>
 
                                         ) : (
 
@@ -1183,11 +980,8 @@ const HomePage = () => {
                                                 justify="center"
                                             >
 
-                                                <Text
-                                                    color="gray.500"
-                                                >
-                                                    No Image
-                                                    Available
+                                                <Text color="gray.500">
+                                                    No Image Available
                                                 </Text>
 
                                             </Flex>
@@ -1413,11 +1207,6 @@ const HomePage = () => {
                                                 </Text>
 
                                             )}
-
-
-                                            {/* ================================================= */}
-                                            {/* EXPANDED DETAILS */}
-                                            {/* ================================================= */}
 
                                             {expandedListing ===
                                                 apartment._id && (
@@ -1666,8 +1455,72 @@ const HomePage = () => {
                                                 </Box>
 
                                             )}
+                                            {/* OWNER CONTACT */}
 
+                                            {apartment.owner && (
 
+                                                <Box
+                                                    mt={5}
+                                                    pt={5}
+                                                    borderTop="1px solid"
+                                                    borderColor="gray.200"
+                                                >
+
+                                                    <Text
+                                                        fontWeight="bold"
+                                                        color="blue.900"
+                                                        mb={3}
+                                                    >
+                                                        Contact Owner
+                                                    </Text>
+
+                                                    <VStack
+                                                        align="stretch"
+                                                        gap={2}
+                                                    >
+
+                                                        <Text fontSize="sm">
+                                                            <Text
+                                                                as="span"
+                                                                fontWeight="medium"
+                                                                color="gray.500"
+                                                            >
+                                                                Name:{" "}
+                                                            </Text>
+
+                                                            {apartment.owner.first_name}{" "}
+                                                            {apartment.owner.last_name}
+                                                        </Text>
+
+                                                        <Text fontSize="sm">
+                                                            <Text
+                                                                as="span"
+                                                                fontWeight="medium"
+                                                                color="gray.500"
+                                                            >
+                                                                Phone:{" "}
+                                                            </Text>
+
+                                                            {apartment.owner.phone || "Not provided"}
+                                                        </Text>
+
+                                                        <Text fontSize="sm">
+                                                            <Text
+                                                                as="span"
+                                                                fontWeight="medium"
+                                                                color="gray.500"
+                                                            >
+                                                                Email:{" "}
+                                                            </Text>
+
+                                                            {apartment.owner.email || "Not provided"}
+                                                        </Text>
+
+                                                    </VStack>
+
+                                                </Box>
+
+                                            )}
                                             {/* VIEW MORE */}
 
                                             {expandedListing !==
