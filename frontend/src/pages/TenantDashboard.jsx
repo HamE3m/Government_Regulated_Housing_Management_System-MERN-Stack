@@ -13,17 +13,41 @@ import { useNavigate } from "react-router";
 const TenantDashboard = () => {
   const navigate = useNavigate();
   const [tenant, setTenant] = useState(null);
-
+  const [documents, setDocuments] = useState([]);
+  const [documentsLoading, setDocumentsLoading] = useState(true);
   useEffect(() => {
-    const loggedInTenant = localStorage.getItem("tenant");
+  const loggedInTenant = localStorage.getItem("tenant");
 
-    if (!loggedInTenant) {
-      navigate("/login");
-      return;
+  if (!loggedInTenant) {
+    navigate("/login");
+    return;
+  }
+
+  const tenantData = JSON.parse(loggedInTenant);
+  setTenant(tenantData);
+
+  const fetchDocuments = async () => {
+    try {
+      const response = await fetch(
+        `http://localhost:5001/api/documents/tenant/${tenantData._id}`
+      );
+
+      const data = await response.json();
+
+      if (data.success) {
+        setDocuments(data.documents);
+      } else {
+        console.error("Failed to fetch documents:", data.message);
+      }
+    } catch (error) {
+      console.error("Error fetching documents:", error);
+    } finally {
+      setDocumentsLoading(false);
     }
+  };
 
-    setTenant(JSON.parse(loggedInTenant));
-  }, [navigate]);
+  fetchDocuments();
+}, [navigate]);
 
   const logout = () => {
     localStorage.removeItem("tenant");
@@ -354,7 +378,88 @@ const TenantDashboard = () => {
             </Text>
           )}
         </Box>
+        {/* Legal Documents */}
 
+          <Box
+            bg="white"
+            p={8}
+            borderRadius="xl"
+            boxShadow="md"
+            mb={8}
+          >
+            <Heading
+              size="md"
+              color="blue.900"
+              mb={6}
+            >
+              Legal Documents
+            </Heading>
+
+            {documentsLoading ? (
+              <Text color="gray.500">
+                Loading documents...
+              </Text>
+            ) : documents.length === 0 ? (
+              <Text color="gray.500">
+                No documents have been uploaded for you.
+              </Text>
+            ) : (
+              <Flex
+                direction="column"
+                gap={4}
+              >
+                {documents.map((document) => (
+                  <Flex
+                    key={document._id}
+                    justify="space-between"
+                    align="center"
+                    p={5}
+                    border="1px solid"
+                    borderColor="gray.200"
+                    borderRadius="lg"
+                  >
+                    <Box>
+                      <Text
+                        fontWeight="bold"
+                        fontSize="lg"
+                      >
+                        {document.documentName}
+                      </Text>
+
+                      <Text
+                        color="gray.500"
+                        fontSize="sm"
+                      >
+                        {document.originalFileName}
+                      </Text>
+
+                      <Text
+                        color="gray.500"
+                        fontSize="sm"
+                      >
+                        Uploaded by:{" "}
+                        {document.landlord
+                          ? `${document.landlord.first_name} ${document.landlord.last_name}`
+                          : "Landlord"}
+                      </Text>
+                    </Box>
+
+                    <Button
+                      colorPalette="blue"
+                      onClick={() =>
+                        window.open(
+                          `http://localhost:5001/api/documents/${document._id}/file`,
+                          "_blank"
+                        )
+                      }
+                    >
+                      View Document
+                    </Button>
+                  </Flex>
+                ))}
+              </Flex>
+            )}
+          </Box>
         {/* Complaint */}
 
         <Box
