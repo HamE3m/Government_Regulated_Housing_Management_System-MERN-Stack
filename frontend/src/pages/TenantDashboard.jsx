@@ -3,64 +3,418 @@ import {
   Button,
   Flex,
   Heading,
-  Text,
   HStack,
+  Input,
+  Text,
   Textarea,
+  VStack,
 } from "@chakra-ui/react";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 
 const TenantDashboard = () => {
   const navigate = useNavigate();
+
   const [tenant, setTenant] = useState(null);
+
   const [documents, setDocuments] = useState([]);
   const [documentsLoading, setDocumentsLoading] = useState(true);
+
+  const [complaints, setComplaints] = useState([]);
+  const [complaintsLoading, setComplaintsLoading] = useState(true);
+  const [complaintForm, setComplaintForm] = useState({
+    title: "",
+    description: "",
+  });
+  const [submittingComplaint, setSubmittingComplaint] = useState(false);
+
+  // =========================================================
+  // REVIEWS
+  // =========================================================
+
+  const [myReview, setMyReview] = useState(null);
+  const [reviewLoading, setReviewLoading] = useState(true);
+  const [reviewForm, setReviewForm] = useState({
+    rating: 0,
+    review: "",
+  });
+  const [submittingReview, setSubmittingReview] = useState(false);
+  const [editingReview, setEditingReview] = useState(false);
+
+  const [buildingReviews, setBuildingReviews] = useState([]);
+  const [buildingRating, setBuildingRating] = useState(0);
+  const [totalReviews, setTotalReviews] = useState(0);
+  const [reviewsLoading, setReviewsLoading] = useState(true);
+
+  // =========================================================
+  // LOAD TENANT DATA
+  // =========================================================
+
   useEffect(() => {
-  const loggedInTenant = localStorage.getItem("tenant");
+    const loggedInTenant = localStorage.getItem("tenant");
 
-  if (!loggedInTenant) {
-    navigate("/login");
-    return;
-  }
-
-  const tenantData = JSON.parse(loggedInTenant);
-  setTenant(tenantData);
-
-  const fetchDocuments = async () => {
-    try {
-      const response = await fetch(
-        `http://localhost:5001/api/documents/tenant/${tenantData._id}`
-      );
-
-      const data = await response.json();
-
-      if (data.success) {
-        setDocuments(data.documents);
-      } else {
-        console.error("Failed to fetch documents:", data.message);
-      }
-    } catch (error) {
-      console.error("Error fetching documents:", error);
-    } finally {
-      setDocumentsLoading(false);
+    if (!loggedInTenant) {
+      navigate("/login");
+      return;
     }
-  };
 
-  fetchDocuments();
-}, [navigate]);
+    const tenantData = JSON.parse(loggedInTenant);
+    setTenant(tenantData);
+
+    const fetchDocuments = async () => {
+      try {
+        const response = await fetch(
+          `http://localhost:5001/api/documents/tenant/${tenantData._id}`
+        );
+        const data = await response.json();
+
+        if (data.success) {
+          setDocuments(data.documents);
+        }
+      } catch (error) {
+        console.error("Error fetching documents:", error);
+      } finally {
+        setDocumentsLoading(false);
+      }
+    };
+
+    const fetchComplaints = async () => {
+      try {
+        const response = await fetch(
+          `http://localhost:5001/api/complaints/tenant/${tenantData._id}`
+        );
+        const data = await response.json();
+
+        if (data.success) {
+          setComplaints(data.complaints);
+        }
+      } catch (error) {
+        console.error("Error fetching complaints:", error);
+      } finally {
+        setComplaintsLoading(false);
+      }
+    };
+
+    fetchDocuments();
+    fetchComplaints();
+  }, [navigate]);
+
+  // =========================================================
+  // LOAD REVIEW DATA AFTER TENANT IS AVAILABLE
+  // =========================================================
+
+  useEffect(() => {
+    if (!tenant || !tenant.building?._id) {
+      setReviewLoading(false);
+      setReviewsLoading(false);
+      return;
+    }
+
+    const buildingId = tenant.building._id;
+
+    const fetchMyReview = async () => {
+      try {
+        const response = await fetch(
+          `http://localhost:5001/api/reviews/tenant/${tenant._id}/building/${buildingId}`
+        );
+        const data = await response.json();
+
+        if (data.success && data.hasReview) {
+          setMyReview(data.review);
+          setReviewForm({
+            rating: data.review.rating,
+            review: data.review.review,
+          });
+        } else {
+          setMyReview(null);
+          setReviewForm({
+            rating: 0,
+            review: "",
+          });
+        }
+      } catch (error) {
+        console.error("Error fetching my review:", error);
+      } finally {
+        setReviewLoading(false);
+      }
+    };
+
+    const fetchBuildingReviews = async () => {
+      try {
+        const response = await fetch(
+          `http://localhost:5001/api/reviews/building/${buildingId}`
+        );
+        const data = await response.json();
+
+        if (data.success) {
+          setBuildingReviews(data.reviews || []);
+          setBuildingRating(data.rating || 0);
+          setTotalReviews(data.totalReviews || 0);
+        }
+      } catch (error) {
+        console.error("Error fetching building reviews:", error);
+      } finally {
+        setReviewsLoading(false);
+      }
+    };
+
+    fetchMyReview();
+    fetchBuildingReviews();
+  }, [tenant]);
+
+  // =========================================================
+  // LOGOUT
+  // =========================================================
 
   const logout = () => {
     localStorage.removeItem("tenant");
     navigate("/login");
   };
 
-  if (!tenant) return null;
+  // =========================================================
+  // COMPLAINT
+  // =========================================================
+
+  const handleComplaintInputChange = (e) => {
+    const { name, value } = e.target;
+
+    setComplaintForm((previous) => ({
+      ...previous,
+      [name]: value,
+    }));
+  };
+
+  const handleSubmitComplaint = async (e) => {
+    e.preventDefault();
+
+    if (!tenant?.building?._id || !tenant?.apartment?._id) {
+      alert("You must be assigned to a building and apartment first.");
+      return;
+    }
+
+    try {
+      setSubmittingComplaint(true);
+
+      const response = await fetch(
+        "http://localhost:5001/api/complaints",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            tenantId: tenant._id,
+            buildingId: tenant.building._id,
+            apartmentId: tenant.apartment._id,
+            title: complaintForm.title,
+            description: complaintForm.description,
+          }),
+        }
+      );
+
+      const data = await response.json();
+
+      if (data.success) {
+        alert("Complaint submitted successfully.");
+
+        setComplaintForm({
+          title: "",
+          description: "",
+        });
+
+        if (data.complaint) {
+          setComplaints((previous) => [
+            data.complaint,
+            ...previous,
+          ]);
+        }
+      } else {
+        alert(data.message || "Failed to submit complaint.");
+      }
+    } catch (error) {
+      console.error("Error submitting complaint:", error);
+      alert("Something went wrong while submitting the complaint.");
+    } finally {
+      setSubmittingComplaint(false);
+    }
+  };
+
+  // =========================================================
+  // REVIEW
+  // =========================================================
+
+  const handleRatingClick = (rating) => {
+    setReviewForm((previous) => ({
+      ...previous,
+      rating,
+    }));
+  };
+
+  const handleReviewTextChange = (e) => {
+    setReviewForm((previous) => ({
+      ...previous,
+      review: e.target.value,
+    }));
+  };
+
+  const handleSubmitReview = async (e) => {
+    e.preventDefault();
+
+    if (!tenant?.building?._id) {
+      alert("You are not assigned to a building.");
+      return;
+    }
+
+    if (!reviewForm.rating) {
+      alert("Please select a rating from 1 to 5.");
+      return;
+    }
+
+    if (!reviewForm.review.trim()) {
+      alert("Please write a review.");
+      return;
+    }
+
+    try {
+      setSubmittingReview(true);
+
+      const isEditing = Boolean(myReview);
+
+      const url = isEditing
+        ? `http://localhost:5001/api/reviews/${myReview._id}`
+        : "http://localhost:5001/api/reviews";
+
+      const response = await fetch(url, {
+        method: isEditing ? "PUT" : "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(
+          isEditing
+            ? {
+                tenantId: tenant._id,
+                rating: reviewForm.rating,
+                review: reviewForm.review,
+              }
+            : {
+                tenantId: tenant._id,
+                buildingId: tenant.building._id,
+                rating: reviewForm.rating,
+                review: reviewForm.review,
+              }
+        ),
+      });
+
+      const data = await response.json();
+
+      if (!data.success) {
+        alert(data.message || "Failed to save review.");
+        return;
+      }
+
+      alert(
+        isEditing
+          ? "Review updated successfully."
+          : "Review submitted successfully."
+      );
+
+      setMyReview(data.review);
+      setEditingReview(false);
+
+      // Refresh public building reviews and rating.
+      const reviewsResponse = await fetch(
+        `http://localhost:5001/api/reviews/building/${tenant.building._id}`
+      );
+      const reviewsData = await reviewsResponse.json();
+
+      if (reviewsData.success) {
+        setBuildingReviews(reviewsData.reviews || []);
+        setBuildingRating(reviewsData.rating || 0);
+        setTotalReviews(reviewsData.totalReviews || 0);
+      }
+    } catch (error) {
+      console.error("Error saving review:", error);
+      alert("Something went wrong while saving the review.");
+    } finally {
+      setSubmittingReview(false);
+    }
+  };
+
+  const cancelReviewEdit = () => {
+    if (myReview) {
+      setReviewForm({
+        rating: myReview.rating,
+        review: myReview.review,
+      });
+    } else {
+      setReviewForm({
+        rating: 0,
+        review: "",
+      });
+    }
+
+    setEditingReview(false);
+  };
+
+  // =========================================================
+  // STATUS HELPERS
+  // =========================================================
+
+  const getStatusText = (status) => {
+    if (status === "pending") return "Pending";
+    if (status === "in_progress") return "In Progress";
+    if (status === "resolved") return "Resolved";
+    return status;
+  };
+
+  const getStatusColor = (status) => {
+    if (status === "pending") return "orange.500";
+    if (status === "in_progress") return "blue.500";
+    if (status === "resolved") return "green.500";
+    return "gray.500";
+  };
+
+  const renderStars = (rating, clickable = false) => {
+    return (
+      <HStack gap={1}>
+        {[1, 2, 3, 4, 5].map((star) => (
+          <Button
+            key={star}
+            type="button"
+            variant="ghost"
+            size="sm"
+            minW="28px"
+            h="32px"
+            p={0}
+            color={star <= rating ? "yellow.400" : "gray.300"}
+            fontSize="24px"
+            cursor={clickable ? "pointer" : "default"}
+            onClick={
+              clickable
+                ? () => handleRatingClick(star)
+                : undefined
+            }
+            _hover={
+              clickable
+                ? { color: "yellow.400" }
+                : {}
+            }
+          >
+            ★
+          </Button>
+        ))}
+      </HStack>
+    );
+  };
+
+  if (!tenant) {
+    return null;
+  }
 
   return (
     <Box bg="gray.100" minH="100vh">
 
-      {/* Header */}
-
+      {/* HEADER */}
       <Flex
         bg="blue.900"
         color="white"
@@ -74,31 +428,26 @@ const TenantDashboard = () => {
           Tenant Dashboard
         </Heading>
 
-      <HStack gap={3}>
-        <Button
-          colorPalette="blue"
-          onClick={() => navigate("/")}
-        >
-          Homepage
-        </Button>
+        <HStack gap={3}>
+          <Button
+            colorPalette="blue"
+            onClick={() => navigate("/")}
+          >
+            Homepage
+          </Button>
 
-        <Button
-          colorPalette="red"
-          onClick={logout}
-        >
-          Logout
-        </Button>
-      </HStack>
+          <Button
+            colorPalette="red"
+            onClick={logout}
+          >
+            Logout
+          </Button>
+        </HStack>
       </Flex>
 
-      <Box
-        maxW="1300px"
-        mx="auto"
-        p={8}
-      >
+      <Box maxW="1300px" mx="auto" p={8}>
 
-        {/* Tenant Information */}
-
+        {/* TENANT INFORMATION */}
         <Box
           bg="white"
           p={8}
@@ -106,66 +455,36 @@ const TenantDashboard = () => {
           boxShadow="md"
           mb={8}
         >
-          <Heading
-            size="md"
-            color="blue.900"
-            mb={6}
-          >
+          <Heading size="md" color="blue.900" mb={6}>
             Tenant Information
           </Heading>
 
-          <Flex
-            wrap="wrap"
-            gap={10}
-            justify="space-between"
-          >
+          <Flex wrap="wrap" gap={10} justify="space-between">
             <Box>
-              <Text color="gray.500">
-                Name
-              </Text>
-
-              <Text
-                fontWeight="bold"
-                fontSize="lg"
-              >
+              <Text color="gray.500">Name</Text>
+              <Text fontWeight="bold" fontSize="lg">
                 {tenant.first_name} {tenant.last_name}
               </Text>
             </Box>
 
             <Box>
-              <Text color="gray.500">
-                Email
-              </Text>
-
-              <Text>
-                {tenant.email}
-              </Text>
+              <Text color="gray.500">Email</Text>
+              <Text>{tenant.email}</Text>
             </Box>
 
             <Box>
-              <Text color="gray.500">
-                Phone
-              </Text>
-
-              <Text>
-                {tenant.phone}
-              </Text>
+              <Text color="gray.500">Phone</Text>
+              <Text>{tenant.phone}</Text>
             </Box>
 
             <Box>
-              <Text color="gray.500">
-                NID
-              </Text>
-
-              <Text>
-                {tenant.nid}
-              </Text>
+              <Text color="gray.500">NID</Text>
+              <Text>{tenant.nid}</Text>
             </Box>
           </Flex>
         </Box>
 
-        {/* Building Information */}
-
+        {/* BUILDING INFORMATION */}
         <Box
           bg="white"
           p={8}
@@ -173,82 +492,47 @@ const TenantDashboard = () => {
           boxShadow="md"
           mb={8}
         >
-          <Heading
-            size="md"
-            color="blue.900"
-            mb={6}
-          >
+          <Heading size="md" color="blue.900" mb={6}>
             Building Information
           </Heading>
 
           {tenant.building ? (
             <>
-              <Flex
-                wrap="wrap"
-                gap={10}
-              >
+              <Flex wrap="wrap" gap={10}>
                 <Box>
-                  <Text color="gray.500">
-                    Building Name
-                  </Text>
-
+                  <Text color="gray.500">Building Name</Text>
                   <Text fontWeight="bold">
                     {tenant.building.name}
                   </Text>
                 </Box>
 
                 <Box>
-                  <Text color="gray.500">
-                    Address
-                  </Text>
+                  <Text color="gray.500">Address</Text>
+                  <Text>{tenant.building.address}</Text>
+                </Box>
 
-                  <Text>
-                    {tenant.building.address}
+                <Box>
+                  <Text color="gray.500">Holding Number</Text>
+                  <Text>{tenant.building.holdingNumber}</Text>
+                </Box>
+
+                <Box>
+                  <Text color="gray.500">Apartments</Text>
+                  <Text>{tenant.building.total_apartments}</Text>
+                </Box>
+
+                <Box>
+                  <Text color="gray.500">Rating</Text>
+                  <Text fontWeight="bold">
+                    ⭐ {buildingRating || tenant.building.rating || 0}/5
                   </Text>
                 </Box>
 
                 <Box>
-                  <Text color="gray.500">
-                    Holding Number
-                  </Text>
-
-                  <Text>
-                    {tenant.building.holdingNumber}
-                  </Text>
-                </Box>
-
-                <Box>
-                  <Text color="gray.500">
-                    Apartments
-                  </Text>
-
-                  <Text>
-                    {tenant.building.total_apartments}
-                  </Text>
-                </Box>
-
-                <Box>
-                  <Text color="gray.500">
-                    Rating
-                  </Text>
-
-                  <Text>
-                    ⭐ {tenant.building.rating}/5
-                  </Text>
-                </Box>
-
-                <Box>
-                  <Text color="gray.500">
-                    Status
-                  </Text>
-
-                  <Text>
-                    {tenant.building.verificationStatus}
-                  </Text>
+                  <Text color="gray.500">Status</Text>
+                  <Text>{tenant.building.verificationStatus}</Text>
                 </Box>
               </Flex>
-
-              {/* Building Announcement */}
 
               <Box
                 mt={8}
@@ -258,19 +542,12 @@ const TenantDashboard = () => {
                 border="1px solid"
                 borderColor="blue.200"
               >
-                <Heading
-                  size="sm"
-                  color="blue.900"
-                  mb={4}
-                >
+                <Heading size="sm" color="blue.900" mb={4}>
                   Building Announcement
                 </Heading>
 
                 {tenant.building.announcement ? (
-                  <Text
-                    color="gray.700"
-                    fontSize="md"
-                  >
+                  <Text color="gray.700">
                     {tenant.building.announcement}
                   </Text>
                 ) : (
@@ -287,8 +564,7 @@ const TenantDashboard = () => {
           )}
         </Box>
 
-        {/* Apartment Information */}
-
+        {/* APARTMENT INFORMATION */}
         <Box
           bg="white"
           p={8}
@@ -296,78 +572,42 @@ const TenantDashboard = () => {
           boxShadow="md"
           mb={8}
         >
-          <Heading
-            size="md"
-            color="blue.900"
-            mb={6}
-          >
+          <Heading size="md" color="blue.900" mb={6}>
             Apartment Information
           </Heading>
 
           {tenant.apartment ? (
-            <Flex
-              wrap="wrap"
-              gap={10}
-            >
+            <Flex wrap="wrap" gap={10}>
               <Box>
-                <Text color="gray.500">
-                  Unit
-                </Text>
-
+                <Text color="gray.500">Unit</Text>
                 <Text fontWeight="bold">
                   {tenant.apartment.unit}
                 </Text>
               </Box>
 
               <Box>
-                <Text color="gray.500">
-                  Floor
-                </Text>
-
-                <Text>
-                  {tenant.apartment.floor}
-                </Text>
+                <Text color="gray.500">Floor</Text>
+                <Text>{tenant.apartment.floor}</Text>
               </Box>
 
               <Box>
-                <Text color="gray.500">
-                  Bedrooms
-                </Text>
-
-                <Text>
-                  {tenant.apartment.bedrooms}
-                </Text>
+                <Text color="gray.500">Bedrooms</Text>
+                <Text>{tenant.apartment.bedrooms}</Text>
               </Box>
 
               <Box>
-                <Text color="gray.500">
-                  Bathrooms
-                </Text>
-
-                <Text>
-                  {tenant.apartment.bathrooms}
-                </Text>
+                <Text color="gray.500">Bathrooms</Text>
+                <Text>{tenant.apartment.bathrooms}</Text>
               </Box>
 
               <Box>
-                <Text color="gray.500">
-                  Area
-                </Text>
-
-                <Text>
-                  {tenant.apartment.squareFeet} sq.ft.
-                </Text>
+                <Text color="gray.500">Area</Text>
+                <Text>{tenant.apartment.squareFeet} sq.ft.</Text>
               </Box>
 
               <Box>
-                <Text color="gray.500">
-                  Monthly Rent
-                </Text>
-
-                <Text
-                  color="green.600"
-                  fontWeight="bold"
-                >
+                <Text color="gray.500">Monthly Rent</Text>
+                <Text color="green.600" fontWeight="bold">
                   ৳{tenant.apartment.rent}
                 </Text>
               </Box>
@@ -378,119 +618,548 @@ const TenantDashboard = () => {
             </Text>
           )}
         </Box>
-        {/* Legal Documents */}
+
+        {/* LEGAL DOCUMENTS */}
+        <Box
+          bg="white"
+          p={8}
+          borderRadius="xl"
+          boxShadow="md"
+          mb={8}
+        >
+          <Heading size="md" color="blue.900" mb={6}>
+            Legal Documents
+          </Heading>
+
+          {documentsLoading ? (
+            <Text color="gray.500">
+              Loading documents...
+            </Text>
+          ) : documents.length === 0 ? (
+            <Text color="gray.500">
+              No documents have been uploaded for you.
+            </Text>
+          ) : (
+            <Flex direction="column" gap={4}>
+              {documents.map((document) => (
+                <Flex
+                  key={document._id}
+                  justify="space-between"
+                  align="center"
+                  p={5}
+                  border="1px solid"
+                  borderColor="gray.200"
+                  borderRadius="lg"
+                >
+                  <Box>
+                    <Text fontWeight="bold" fontSize="lg">
+                      {document.documentName}
+                    </Text>
+
+                    <Text color="gray.500" fontSize="sm">
+                      {document.originalFileName}
+                    </Text>
+
+                    <Text color="gray.500" fontSize="sm">
+                      Uploaded by:{" "}
+                      {document.landlord
+                        ? `${document.landlord.first_name} ${document.landlord.last_name}`
+                        : "Landlord"}
+                    </Text>
+                  </Box>
+
+                  <Button
+                    colorPalette="blue"
+                    onClick={() =>
+                      window.open(
+                        `http://localhost:5001/api/documents/${document._id}/file`,
+                        "_blank"
+                      )
+                    }
+                  >
+                    View Document
+                  </Button>
+                </Flex>
+              ))}
+            </Flex>
+          )}
+        </Box>
+
+        {/* COMPLAINT MANAGEMENT */}
+        <Box
+          bg="white"
+          p={8}
+          borderRadius="xl"
+          boxShadow="md"
+          mb={8}
+        >
+          <Heading size="md" color="blue.900" mb={6}>
+            Complaint Management
+          </Heading>
 
           <Box
-            bg="white"
-            p={8}
-            borderRadius="xl"
-            boxShadow="md"
+            bg="gray.50"
+            p={6}
+            borderRadius="lg"
+            border="1px solid"
+            borderColor="gray.200"
             mb={8}
           >
-            <Heading
-              size="md"
-              color="blue.900"
-              mb={6}
-            >
-              Legal Documents
+            <Heading size="sm" color="blue.900" mb={5}>
+              Submit a Complaint
             </Heading>
 
-            {documentsLoading ? (
+            <form onSubmit={handleSubmitComplaint}>
+              <VStack align="stretch" gap={5}>
+                <Box>
+                  <Text mb={2} fontWeight="semibold">
+                    Complaint Title
+                  </Text>
+
+                  <Input
+                    name="title"
+                    placeholder="Example: Noisy neighbour"
+                    value={complaintForm.title}
+                    onChange={handleComplaintInputChange}
+                    required
+                    bg="white"
+                  />
+                </Box>
+
+                <Box>
+                  <Text mb={2} fontWeight="semibold">
+                    Description
+                  </Text>
+
+                  <Textarea
+                    name="description"
+                    placeholder="Describe your complaint in detail..."
+                    value={complaintForm.description}
+                    onChange={handleComplaintInputChange}
+                    resize="vertical"
+                    minH="120px"
+                    required
+                    bg="white"
+                  />
+                </Box>
+
+                <Button
+                  type="submit"
+                  colorPalette="blue"
+                  loading={submittingComplaint}
+                  loadingText="Submitting..."
+                >
+                  Submit Complaint
+                </Button>
+              </VStack>
+            </form>
+          </Box>
+
+          <Heading size="sm" color="blue.900" mb={5}>
+            My Complaints
+          </Heading>
+
+          {complaintsLoading ? (
+            <Text color="gray.500">
+              Loading complaints...
+            </Text>
+          ) : complaints.length === 0 ? (
+            <Box
+              p={8}
+              textAlign="center"
+              border="1px dashed"
+              borderColor="gray.300"
+              borderRadius="lg"
+            >
               <Text color="gray.500">
-                Loading documents...
+                You have not submitted any complaints yet.
               </Text>
-            ) : documents.length === 0 ? (
-              <Text color="gray.500">
-                No documents have been uploaded for you.
-              </Text>
-            ) : (
-              <Flex
-                direction="column"
-                gap={4}
-              >
-                {documents.map((document) => (
+            </Box>
+          ) : (
+            <VStack align="stretch" gap={5}>
+              {complaints.map((complaint) => (
+                <Box
+                  key={complaint._id}
+                  p={6}
+                  border="1px solid"
+                  borderColor="gray.200"
+                  borderRadius="lg"
+                  bg="white"
+                >
                   <Flex
-                    key={document._id}
                     justify="space-between"
-                    align="center"
-                    p={5}
-                    border="1px solid"
-                    borderColor="gray.200"
-                    borderRadius="lg"
+                    align={{ base: "flex-start", md: "center" }}
+                    direction={{ base: "column", md: "row" }}
+                    gap={3}
+                    mb={4}
                   >
                     <Box>
-                      <Text
-                        fontWeight="bold"
-                        fontSize="lg"
-                      >
-                        {document.documentName}
+                      <Text fontWeight="bold" fontSize="lg">
+                        {complaint.title}
                       </Text>
 
-                      <Text
-                        color="gray.500"
-                        fontSize="sm"
-                      >
-                        {document.originalFileName}
-                      </Text>
-
-                      <Text
-                        color="gray.500"
-                        fontSize="sm"
-                      >
-                        Uploaded by:{" "}
-                        {document.landlord
-                          ? `${document.landlord.first_name} ${document.landlord.last_name}`
-                          : "Landlord"}
+                      <Text color="gray.500" fontSize="sm">
+                        {complaint.createdAt
+                          ? new Date(
+                              complaint.createdAt
+                            ).toLocaleDateString()
+                          : "Date unavailable"}
                       </Text>
                     </Box>
 
-                    <Button
-                      colorPalette="blue"
-                      onClick={() =>
-                        window.open(
-                          `http://localhost:5001/api/documents/${document._id}/file`,
-                          "_blank"
-                        )
-                      }
+                    <Text
+                      fontWeight="bold"
+                      color={getStatusColor(complaint.status)}
                     >
-                      View Document
-                    </Button>
+                      {getStatusText(complaint.status)}
+                    </Text>
                   </Flex>
-                ))}
-              </Flex>
-            )}
-          </Box>
-        {/* Complaint */}
+
+                  <Box
+                    bg="gray.50"
+                    p={4}
+                    borderRadius="md"
+                    mb={4}
+                  >
+                    <Text color="gray.500" fontSize="sm" mb={1}>
+                      Complaint
+                    </Text>
+
+                    <Text>{complaint.description}</Text>
+                  </Box>
+
+                  {complaint.landlordResponse ? (
+                    <Box
+                      bg="blue.50"
+                      p={4}
+                      borderRadius="md"
+                      border="1px solid"
+                      borderColor="blue.200"
+                    >
+                      <Text
+                        color="blue.900"
+                        fontWeight="bold"
+                        mb={1}
+                      >
+                        Landlord Response
+                      </Text>
+
+                      <Text color="gray.700">
+                        {complaint.landlordResponse}
+                      </Text>
+                    </Box>
+                  ) : (
+                    <Text color="gray.500" fontSize="sm">
+                      The landlord has not responded yet.
+                    </Text>
+                  )}
+
+                  {complaint.resolvedAt && (
+                    <Text color="green.600" fontSize="sm" mt={4}>
+                      Resolved on:{" "}
+                      {new Date(
+                        complaint.resolvedAt
+                      ).toLocaleDateString()}
+                    </Text>
+                  )}
+                </Box>
+              ))}
+            </VStack>
+          )}
+        </Box>
+
+        {/* =====================================================
+            RATING AND REVIEW SYSTEM
+        ===================================================== */}
 
         <Box
           bg="white"
           p={8}
           borderRadius="xl"
           boxShadow="md"
+          mb={8}
         >
+          <Heading size="md" color="blue.900" mb={6}>
+            Building Rating & Reviews
+          </Heading>
+
+          {/* OVERALL RATING */}
+
+          <Box
+            bg="blue.50"
+            p={6}
+            borderRadius="lg"
+            border="1px solid"
+            borderColor="blue.200"
+            mb={8}
+          >
+            <Text color="gray.600" mb={2}>
+              Overall Building Rating
+            </Text>
+
+            <Flex
+              align="center"
+              gap={4}
+              wrap="wrap"
+            >
+              <Text
+                fontSize="4xl"
+                fontWeight="bold"
+                color="blue.900"
+              >
+                {Number(buildingRating || 0).toFixed(1)}
+              </Text>
+
+              <Box>
+                {renderStars(Math.round(buildingRating || 0))}
+
+                <Text
+                  color="gray.500"
+                  fontSize="sm"
+                  mt={1}
+                >
+                  {totalReviews}{" "}
+                  {totalReviews === 1
+                    ? "review"
+                    : "reviews"}
+                </Text>
+              </Box>
+            </Flex>
+          </Box>
+
+          {/* MY REVIEW */}
+
+          <Box
+            bg="gray.50"
+            p={6}
+            borderRadius="lg"
+            border="1px solid"
+            borderColor="gray.200"
+            mb={8}
+          >
+            <Flex
+              justify="space-between"
+              align="center"
+              mb={5}
+              wrap="wrap"
+              gap={3}
+            >
+              <Heading size="sm" color="blue.900">
+                {myReview && !editingReview
+                  ? "My Review"
+                  : myReview
+                  ? "Edit My Review"
+                  : "Write a Review"}
+              </Heading>
+
+              {myReview && !editingReview && (
+                <Button
+                  variant="outline"
+                  colorPalette="blue"
+                  onClick={() => setEditingReview(true)}
+                >
+                  Edit Review
+                </Button>
+              )}
+            </Flex>
+
+            {reviewLoading ? (
+              <Text color="gray.500">
+                Loading your review...
+              </Text>
+            ) : myReview && !editingReview ? (
+              <Box>
+                <Flex
+                  align="center"
+                  gap={3}
+                  mb={3}
+                >
+                  {renderStars(myReview.rating)}
+                  <Text
+                    color="gray.500"
+                    fontSize="sm"
+                  >
+                    {myReview.updatedAt
+                      ? new Date(
+                          myReview.updatedAt
+                        ).toLocaleDateString()
+                      : ""}
+                  </Text>
+                </Flex>
+
+                <Text color="gray.700">
+                  {myReview.review}
+                </Text>
+
+                <Text
+                  color="gray.500"
+                  fontSize="sm"
+                  mt={3}
+                >
+                  Your identity is hidden from other users.
+                </Text>
+              </Box>
+            ) : (
+              <form onSubmit={handleSubmitReview}>
+                <VStack align="stretch" gap={5}>
+                  <Box>
+                    <Text
+                      fontWeight="semibold"
+                      mb={2}
+                    >
+                      Your Rating
+                    </Text>
+
+                    {renderStars(
+                      reviewForm.rating,
+                      true
+                    )}
+
+                    <Text
+                      color="gray.500"
+                      fontSize="sm"
+                      mt={2}
+                    >
+                      Select between 1 and 5 stars.
+                    </Text>
+                  </Box>
+
+                  <Box>
+                    <Text
+                      fontWeight="semibold"
+                      mb={2}
+                    >
+                      Your Review
+                    </Text>
+
+                    <Textarea
+                      placeholder="Share your experience living in this building..."
+                      value={reviewForm.review}
+                      onChange={handleReviewTextChange}
+                      minH="120px"
+                      resize="vertical"
+                      bg="white"
+                      required
+                    />
+                  </Box>
+
+                  <HStack gap={3}>
+                    <Button
+                      type="submit"
+                      colorPalette="blue"
+                      loading={submittingReview}
+                      loadingText={
+                        myReview
+                          ? "Updating..."
+                          : "Submitting..."
+                      }
+                    >
+                      {myReview
+                        ? "Update Review"
+                        : "Submit Review"}
+                    </Button>
+
+                    {myReview && editingReview && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={cancelReviewEdit}
+                      >
+                        Cancel
+                      </Button>
+                    )}
+                  </HStack>
+
+                  <Text
+                    color="gray.500"
+                    fontSize="sm"
+                  >
+                    Your name will not be shown with the
+                    review. Other users will see the reviewer
+                    as "Tenant".
+                  </Text>
+                </VStack>
+              </form>
+            )}
+          </Box>
+
+          {/* OTHER REVIEWS */}
+
           <Heading
-            size="md"
+            size="sm"
             color="blue.900"
             mb={5}
           >
-            Submit Complaint
+            Reviews From Tenants
           </Heading>
 
-          <Textarea
-            placeholder="Describe your complaint..."
-            resize="vertical"
-            mb={5}
-          />
+          {reviewsLoading ? (
+            <Text color="gray.500">
+              Loading reviews...
+            </Text>
+          ) : buildingReviews.length === 0 ? (
+            <Box
+              p={8}
+              textAlign="center"
+              border="1px dashed"
+              borderColor="gray.300"
+              borderRadius="lg"
+            >
+              <Text color="gray.500">
+                No reviews have been submitted for this
+                building yet.
+              </Text>
+            </Box>
+          ) : (
+            <VStack align="stretch" gap={5}>
+              {buildingReviews.map((item) => (
+                <Box
+                  key={item._id}
+                  p={6}
+                  border="1px solid"
+                  borderColor="gray.200"
+                  borderRadius="lg"
+                >
+                  <Flex
+                    justify="space-between"
+                    align={{ base: "flex-start", md: "center" }}
+                    direction={{ base: "column", md: "row" }}
+                    gap={3}
+                    mb={3}
+                  >
+                    <Box>
+                      <Text
+                        fontWeight="bold"
+                        color="blue.900"
+                      >
+                        Tenant
+                      </Text>
 
-          <Button
-            colorPalette="blue"
-          >
-            Submit Complaint
-          </Button>
+                      {renderStars(item.rating)}
+                    </Box>
+
+                    <Text
+                      color="gray.500"
+                      fontSize="sm"
+                    >
+                      {item.createdAt
+                        ? new Date(
+                            item.createdAt
+                          ).toLocaleDateString()
+                        : ""}
+                    </Text>
+                  </Flex>
+
+                  <Text color="gray.700">
+                    {item.review}
+                  </Text>
+                </Box>
+              ))}
+            </VStack>
+          )}
         </Box>
 
       </Box>
-
     </Box>
   );
 };
