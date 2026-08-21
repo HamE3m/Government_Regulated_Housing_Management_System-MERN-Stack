@@ -134,19 +134,6 @@ const [submittingMaintenance, setSubmittingMaintenance] = useState(false);
             `http://localhost:5001/api/payment/history/${tenantId}`
         );
 
-
-        console.log(
-            "Tenant ID:",
-            tenantId
-        );
-
-
-        console.log(
-            "Payment History:",
-            data
-        );
-
-
         if (data.success) {
 
             setPayments(
