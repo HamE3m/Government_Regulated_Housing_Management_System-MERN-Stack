@@ -1,3 +1,5 @@
+import mongoose from 'mongoose';
+
 const buildingSchema = new mongoose.Schema(
     {
         name: {
@@ -8,28 +10,45 @@ const buildingSchema = new mongoose.Schema(
             type: String,
             required: true
         },
-        owner: {
-            type: mongoose.Schema.Types.ObjectId,
-            ref: 'Landlord',
+        holdingNumber: {
+            type: String,
+            required: true
+        },
+        total_apartments: {
+            type: Number,
             required: true
         },
         apartments: [{
             type: mongoose.Schema.Types.ObjectId,
             ref: 'Apartment'
         }],
+        owner: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: 'Landlord',
+            required: false
+        },
         verificationStatus: {
             type: String,
             enum: ['pending', 'verified', 'rejected'],
             default: 'pending'
         },
-        holdingNumber: {
-            type: String,
-            required: true
+        rating: {
+            type: Number,
+            min: 0,
+            max: 5,
+            default: 0
         },
+        reviews: [{
+            type: String
+        }],
         legalDocument: {
-            type: Image,
-            required: true
-        }
+            type: String,
+            required: false
+        },
+        announcement:{
+            type: String,
+            required: false
+        },
         // Add documentation for the building, such as ownership documents, permits, etc.
         // Add builiding images
     }
