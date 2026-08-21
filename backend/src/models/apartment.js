@@ -61,6 +61,11 @@ const apartmentSchema = new mongoose.Schema(
             type: Date,
             required: false,
             default: null
+        },
+        desco_account: {
+            type: String,
+            required: false,
+            default: ''
         }
     }
 );

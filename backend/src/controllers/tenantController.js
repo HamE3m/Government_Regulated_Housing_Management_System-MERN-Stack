@@ -20,6 +20,8 @@ export async function gettenant(req, res) {
         });
     }
 }
+
+
 export async function createtenant(req, res) {
     try {
         const { first_name, last_name, email, password, phone, nid } = req.body;
@@ -48,7 +50,7 @@ export async function logintenant(req, res) {
         const { email, password } = req.body;
         const tenant = await Tenant.findOne({ email })
             .populate("building")
-            .populate("apartment");
+            .populate("apartment", "unit floor bedrooms bathrooms squareFeet rent desco_account");
         if (!tenant) {
             return res.status(400).json({ success: false, message: 'Invalid credentials' });
         }
@@ -74,6 +76,8 @@ res.status(200).json({
         res.status(500).json({ success: false, message: 'Server error' });
     }
 };
+
+
 export async function getTenantAnnouncement(req, res) {
     try {
         const { tenantId } = req.params;
@@ -111,5 +115,4 @@ export async function getTenantAnnouncement(req, res) {
         });
     }
 }
-//view apartment/building details.
 

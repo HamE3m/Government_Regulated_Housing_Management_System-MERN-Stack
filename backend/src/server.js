@@ -17,6 +17,7 @@ import complaintRoutes from './routes/complaintRoute.js';
 import reviewRoutes from "./routes/reviewRoute.js";
 import paymentRoutes from './routes/paymentRoutes.js';
 import maintenanceRoutes from './routes/maintenanceRoutes.js';
+import descoRoutes from './routes/descoRoutes.js';
 
 dotenv.config();
 
@@ -41,6 +42,7 @@ app.use("/api/reviews", reviewRoutes);
 app.use("/api/payment", paymentRoutes);
 
 app.use("/api/maintenance", maintenanceRoutes);
+app.use("/api/desco", descoRoutes);
 
 connectDB().then(() => {
     app.listen(PORT, () => {

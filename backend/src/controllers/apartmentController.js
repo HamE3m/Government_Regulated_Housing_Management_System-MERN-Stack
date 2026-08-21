@@ -41,6 +41,7 @@ export async function createApartment(req, res) {
             bathrooms,
             squareFeet,
             rent,
+            desco_account,
             landlordId
         } = req.body;
 
@@ -104,6 +105,7 @@ export async function createApartment(req, res) {
             bedrooms,
             bathrooms,
             squareFeet,
+            desco_account,
             rent
         });
 
