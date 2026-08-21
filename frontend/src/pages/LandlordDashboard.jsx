@@ -142,6 +142,12 @@ const [complaintUpdates, setComplaintUpdates] = useState({});
 const [maintenanceRequests, setMaintenanceRequests] = useState([]);
 const [maintenanceLoading, setMaintenanceLoading] = useState(false);
 
+// =========================================================
+// INSPECTION STATES
+// =========================================================
+
+const [inspections, setInspections] = useState([]);
+const [inspectionLoading, setInspectionLoading] = useState(false);
 
 // =========================================================
 // LOAD LANDLORD
@@ -160,6 +166,9 @@ useEffect(() => {
   JSON.parse(loggedInLandlord);
 
  setLandlord(landlordData);
+
+ fetchInspections(
+  landlordData._id);
 
  fetchLandlordExpenses(
    landlordData._id
@@ -1432,6 +1441,35 @@ const handleDeleteAnnouncement =
 }
 
  };
+
+const fetchInspections = async (landlordId) => {
+  try {
+    setInspectionLoading(true);
+
+    const response = await fetch(
+      `http://localhost:5001/api/inspections/landlord/${landlordId}`
+    );
+
+    const data = await response.json();
+
+    if (!response.ok || !data.success) {
+      toast.error(
+        data.message || "Failed to load inspections."
+      );
+      return;
+    }
+
+    setInspections(data.inspections || []);
+  } catch (error) {
+    console.error(error);
+
+    toast.error(
+      "Unable to load inspection notices."
+    );
+  } finally {
+    setInspectionLoading(false);
+  }
+};
 
 // =========================================================
 // DOCUMENTS
@@ -3031,6 +3069,196 @@ landlord.buildings.length > 0 ? (
  </Box>
 
  )}
+
+</Box>
+
+{/* =====================================================
+   UPCOMING INSPECTIONS
+====================================================== */}
+
+<Box
+  bg="white"
+  p={{ base: 5, md: 8 }}
+  borderRadius="xl"
+  boxShadow="md"
+  mb={8}
+  borderLeft="6px solid"
+  borderColor="orange.400"
+>
+
+  <Flex
+    justify="space-between"
+    align="center"
+    mb={5}
+  >
+
+    <Box>
+
+      <Heading
+        size="md"
+        color="blue.900"
+      >
+        Upcoming Inspection
+      </Heading>
+
+      <Text
+        color="gray.500"
+        mt={1}
+      >
+        Inspection notices for your buildings.
+      </Text>
+
+    </Box>
+
+    <Box
+      bg="orange.100"
+      color="orange.700"
+      px={4}
+      py={1}
+      borderRadius="full"
+      fontWeight="bold"
+    >
+      {inspections.length} Scheduled
+    </Box>
+
+  </Flex>
+
+  {inspectionLoading ? (
+
+    <Text color="gray.500">
+      Loading inspection notices...
+    </Text>
+
+  ) : inspections.length === 0 ? (
+
+    <Box
+      bg="gray.50"
+      p={5}
+      borderRadius="lg"
+    >
+      <Text color="gray.600">
+        There are no upcoming building inspections.
+      </Text>
+    </Box>
+
+  ) : (
+
+    <VStack
+      align="stretch"
+      gap={4}
+    >
+
+      {inspections.map((inspection) => (
+
+        <Box
+          key={inspection._id}
+          bg="orange.50"
+          border="1px solid"
+          borderColor="orange.200"
+          borderRadius="lg"
+          p={5}
+        >
+
+          <Flex
+            justify="space-between"
+            align="start"
+            wrap="wrap"
+            gap={4}
+          >
+
+            <Box>
+
+              <Heading
+                size="sm"
+                color="blue.900"
+                mb={2}
+              >
+                {inspection.building?.name}
+              </Heading>
+
+              <Text color="gray.600">
+                {inspection.building?.address}
+              </Text>
+
+            </Box>
+
+            <Box
+              bg="orange.500"
+              color="white"
+              px={4}
+              py={2}
+              borderRadius="md"
+              fontWeight="bold"
+            >
+              Scheduled
+            </Box>
+
+          </Flex>
+
+          <Box mt={5}>
+
+            <Text
+              color="gray.500"
+              fontSize="sm"
+            >
+              Inspection Date
+            </Text>
+
+            <Text
+              fontWeight="bold"
+              fontSize="lg"
+            >
+              {new Date(
+                inspection.inspectionDate
+              ).toLocaleString()}
+            </Text>
+
+          </Box>
+
+          <Box mt={4}>
+
+            <Text
+              color="gray.500"
+              fontSize="sm"
+            >
+              Auditor
+            </Text>
+
+            <Text fontWeight="semibold">
+              {inspection.auditor?.first_name}{" "}
+              {inspection.auditor?.last_name}
+            </Text>
+
+            <Text color="gray.600">
+              {inspection.auditor?.email}
+            </Text>
+
+          </Box>
+
+          <Box
+            mt={4}
+            p={4}
+            bg="white"
+            borderRadius="md"
+          >
+
+            <Text fontWeight="semibold">
+              Inspection Notice
+            </Text>
+
+            <Text color="gray.600" mt={1}>
+              {inspection.notice}
+            </Text>
+
+          </Box>
+
+        </Box>
+
+      ))}
+
+    </VStack>
+
+  )}
 
 </Box>
 

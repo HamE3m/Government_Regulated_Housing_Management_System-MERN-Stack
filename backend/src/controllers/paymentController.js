@@ -69,7 +69,7 @@ export async function call_back(req, res) {
 
     if (status === "cancel" || status === "failure") {
         return res.redirect(
-            `http://localhost:5173/error?message=${status}`
+            `http://localhost:5173/tenantdashboard??message=${status}`
         );
     }
 

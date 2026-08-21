@@ -310,7 +310,7 @@ const [submittingMaintenance, setSubmittingMaintenance] = useState(false);
   // =========================================================
     const pay = async () => {
         try {
-            const { data } = await axios.post('http://localhost:5001/api/payment', { amount: tenant.apartment.rent , orderId: 1, tenantId: tenant._id });
+            const { data } = await axios.post('http://localhost:5001/api/payment', { amount: tenant.apartment.rent , tenantId: tenant._id });
             window.location.href = data.bkash_URL
         } catch (error) {
             console.error("Payment error:", error);
@@ -1107,6 +1107,12 @@ SUCCESS
 
 </Table.Root>
 
+<Button
+  colorPalette="green"
+  onClick={pay}
+>
+  Pay with bKash
+</Button>
 
 </Box>
 
@@ -1784,12 +1790,6 @@ Submit Maintenance Request
                   loadingText="Submitting..."
                 >
                   Submit Complaint
-                </Button>
-                <Button
-                  colorPalette="green"
-                  onClick={pay}
-                >
-                  Pay with bKash
                 </Button>
               </VStack>
             </form>

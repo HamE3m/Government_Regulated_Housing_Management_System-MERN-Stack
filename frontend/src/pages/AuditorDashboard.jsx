@@ -15,6 +15,10 @@ const AuditorDashboard = () => {
 
   const [auditor, setAuditor] = useState(null);
   const [pendingBuildings, setPendingBuildings] = useState([]);
+  const [allBuildings, setAllBuildings] = useState([]);
+  
+  const [inspectionBuilding, setInspectionBuilding] = useState("");
+  const [inspectionDate, setInspectionDate] = useState("");
 
   useEffect(() => {
     const data = localStorage.getItem("auditor");
@@ -26,6 +30,7 @@ const AuditorDashboard = () => {
 
     setAuditor(JSON.parse(data));
     fetchPendingBuildings();
+    fetchAllBuildings()
   }, [navigate]);
 
   const fetchPendingBuildings = async () => {
@@ -73,6 +78,63 @@ const AuditorDashboard = () => {
       alert("Something went wrong.");
     }
   };
+
+  const fetchAllBuildings = async () => {
+    try {
+      const response = await fetch(
+        "http://localhost:5001/api/inspections/buildings"
+      );
+
+      const data = await response.json();
+
+      if (data.success) {
+        setAllBuildings(data.buildings);
+      }
+    } catch (error) {
+      console.error(error);
+    }
+  };
+
+  const scheduleInspection = async () => {
+  if (!inspectionBuilding || !inspectionDate) {
+    alert("Please select a building and inspection date.");
+    return;
+  }
+
+  try {
+    const response = await fetch(
+      "http://localhost:5001/api/inspections",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          buildingId: inspectionBuilding,
+          auditorId: auditor._id,
+          inspectionDate,
+        }),
+      }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok || !data.success) {
+      alert(data.message || "Failed to schedule inspection.");
+      return;
+    }
+
+    alert("Inspection scheduled successfully!");
+
+    setInspectionBuilding("");
+    setInspectionDate("");
+
+    fetchAllBuildings();
+  } catch (error) {
+    console.error(error);
+    alert("Something went wrong.");
+  }
+};
 
   const logout = () => {
     localStorage.removeItem("auditor");
@@ -182,6 +244,129 @@ const AuditorDashboard = () => {
             </Text>
           </Box>
         </Flex>
+      </Box>
+
+      <Box mt={10}>
+
+        <Heading
+          color="blue.900"
+          mb={2}
+        >
+          Building Inspections
+        </Heading>
+
+        <Text
+          color="gray.600"
+          mb={6}
+        >
+          Select a building and schedule an inspection.
+          The landlord will receive an inspection notice.
+        </Text>
+
+        <Box
+          bg="white"
+          p={8}
+          borderRadius="xl"
+          boxShadow="lg"
+        >
+
+          <Heading
+            size="md"
+            color="blue.900"
+            mb={6}
+          >
+            Schedule Inspection
+          </Heading>
+
+          <Flex
+            gap={5}
+            wrap="wrap"
+            align="end"
+          >
+
+            {/* Building */}
+
+            <Box flex="1" minW="250px">
+
+              <Text
+                fontWeight="semibold"
+                mb={2}
+              >
+                Select Building
+              </Text>
+
+              <Box
+                as="select"
+                value={inspectionBuilding}
+                onChange={(e) =>
+                  setInspectionBuilding(e.target.value)
+                }
+                w="100%"
+                h="40px"
+                px={3}
+                borderRadius="md"
+                border="1px solid"
+                borderColor="gray.300"
+                bg="white"
+              >
+
+                <option value="">
+                  Select a building
+                </option>
+
+                {allBuildings.map((building) => (
+                  <option
+                    key={building._id}
+                    value={building._id}
+                  >
+                    {building.name}
+                  </option>
+                ))}
+
+              </Box>
+
+            </Box>
+
+            {/* Date */}
+
+            <Box flex="1" minW="220px">
+
+              <Text
+                fontWeight="semibold"
+                mb={2}
+              >
+                Inspection Date
+              </Text>
+
+              <input
+                type="datetime-local"
+                value={inspectionDate}
+                min={new Date().toISOString().slice(0, 16)}
+                onChange={(e) =>
+                  setInspectionDate(e.target.value)
+                }
+                style={{
+                  width: "100%",
+                  height: "40px",
+                  padding: "0 12px",
+                  border: "1px solid #CBD5E0",
+                  borderRadius: "6px",
+                }}
+              />
+
+            </Box>
+
+            <Button
+              colorPalette="blue"
+              onClick={scheduleInspection}
+            >
+              Schedule Inspection
+            </Button>
+
+          </Flex>
+
+        </Box>
+
       </Box>
 
       {/* ================= Pending Requests ================= */}
