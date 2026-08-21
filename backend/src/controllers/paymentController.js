@@ -88,3 +88,27 @@
                 }
             }
     }
+
+    export async function getPaymentHistory(req, res) {
+    try {
+        const { tenantId } = req.params;
+
+        const payments = await paymentModel
+            .find({ userId: tenantId })
+            .sort({ createdAt: -1 });
+
+        res.status(200).json({
+            success: true,
+            payments
+        });
+
+    } catch (error) {
+
+        console.error(error);
+
+        res.status(500).json({
+            success: false,
+            message: "Failed to fetch payment history"
+        });
+    }
+}

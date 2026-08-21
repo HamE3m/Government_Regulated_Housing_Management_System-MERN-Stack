@@ -8,10 +8,15 @@ import {
   Text,
   Textarea,
   VStack,
+  Table,
+  Spinner,
+  Badge,
+  
 } from "@chakra-ui/react";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 import axios from "axios";
+
 
 const TenantDashboard = () => {
   const navigate = useNavigate();
@@ -28,6 +33,8 @@ const TenantDashboard = () => {
     description: "",
   });
   const [submittingComplaint, setSubmittingComplaint] = useState(false);
+  const [payments, setPayments] = useState([]);
+const [paymentLoading, setPaymentLoading] = useState(true);
   // =========================================================
 // MAINTENANCE REQUEST
 // =========================================================
@@ -73,6 +80,9 @@ const [submittingMaintenance, setSubmittingMaintenance] = useState(false);
     const tenantData = JSON.parse(loggedInTenant);
     setTenant(tenantData);
 
+
+   
+
     const fetchDocuments = async () => {
       try {
         const response = await fetch(
@@ -107,8 +117,64 @@ const [submittingMaintenance, setSubmittingMaintenance] = useState(false);
       }
     };
 
+    const fetchPayments = async () => {
+
+    try {
+
+        const tenantId = tenantData._id;
+
+
+        if (!tenantId) {
+            console.error("Tenant ID missing");
+            return;
+        }
+
+
+        const { data } = await axios.get(
+            `http://localhost:5001/api/payment/history/${tenantId}`
+        );
+
+
+        console.log(
+            "Tenant ID:",
+            tenantId
+        );
+
+
+        console.log(
+            "Payment History:",
+            data
+        );
+
+
+        if (data.success) {
+
+            setPayments(
+                data.payments || []
+            );
+
+        }
+
+
+    } catch(error) {
+
+        console.error(
+            "Payment history error:",
+            error.response?.data || error.message
+        );
+
+
+    } finally {
+
+        setPaymentLoading(false);
+
+    }
+
+};
+
     fetchDocuments();
     fetchComplaints();
+    fetchPayments();
   }, [navigate]);
 
   // =========================================================
@@ -187,6 +253,7 @@ const [submittingMaintenance, setSubmittingMaintenance] = useState(false);
         }
     }
 
+ 
   // =========================================================
   // LOGOUT
   // =========================================================
@@ -715,6 +782,265 @@ const [submittingMaintenance, setSubmittingMaintenance] = useState(false);
             </Text>
           )}
         </Box>
+
+{/* =====================================================
+    PAYMENT TRANSACTION HISTORY
+===================================================== */}
+
+<Box
+  bg="white"
+  p={6}
+  borderRadius="2xl"
+  boxShadow="sm"
+  border="1px solid"
+  borderColor="gray.200"
+  mb={8}
+>
+
+<Flex
+  justify="space-between"
+  align="center"
+  mb={5}
+>
+
+<Heading
+  size="md"
+  color="blue.900"
+>
+  Payment History
+</Heading>
+
+
+<Badge
+  colorPalette="green"
+  variant="subtle"
+  px={3}
+  py={1}
+  borderRadius="full"
+>
+  {payments.length} Transactions
+</Badge>
+
+
+</Flex>
+
+
+{
+paymentLoading ? (
+
+<Flex
+  justify="center"
+  py={10}
+>
+
+<Spinner
+  size="lg"
+  color="blue.500"
+/>
+
+</Flex>
+
+
+) : payments.length === 0 ? (
+
+<Flex
+  justify="center"
+  py={10}
+>
+
+<Text color="gray.500">
+No payment records available.
+</Text>
+
+</Flex>
+
+
+) : (
+
+<Box
+overflowX="auto"
+>
+
+
+<Table.Root
+size="sm"
+variant="outline"
+rounded="lg"
+overflow="hidden"
+>
+
+
+<Table.Header>
+
+<Table.Row
+bg="blue.50"
+>
+
+<Table.ColumnHeader>
+SL
+</Table.ColumnHeader>
+
+
+<Table.ColumnHeader>
+Transaction ID
+</Table.ColumnHeader>
+
+
+<Table.ColumnHeader>
+Payment ID
+</Table.ColumnHeader>
+
+
+<Table.ColumnHeader>
+Amount
+</Table.ColumnHeader>
+
+
+<Table.ColumnHeader>
+Date
+</Table.ColumnHeader>
+
+
+<Table.ColumnHeader>
+Status
+</Table.ColumnHeader>
+
+
+</Table.Row>
+
+</Table.Header>
+
+
+
+<Table.Body>
+
+
+{
+payments.map((payment,index)=>(
+
+<Table.Row
+key={payment._id}
+_hover={{
+bg:"gray.50"
+}}
+>
+
+
+<Table.Cell>
+
+{index + 1}
+
+</Table.Cell>
+
+
+
+<Table.Cell>
+
+<Text
+fontWeight="medium"
+fontSize="sm"
+>
+
+{payment.trxID || "N/A"}
+
+</Text>
+
+</Table.Cell>
+
+
+
+<Table.Cell>
+
+<Text
+fontSize="sm"
+>
+
+{payment.paymentID || "N/A"}
+
+</Text>
+
+</Table.Cell>
+
+
+
+<Table.Cell>
+
+<Text
+fontWeight="bold"
+color="green.600"
+>
+
+৳ {payment.amount}
+
+</Text>
+
+</Table.Cell>
+
+
+
+<Table.Cell>
+
+<Text
+fontSize="sm"
+color="gray.600"
+>
+
+{
+payment.date
+?
+new Date(payment.date)
+.toLocaleDateString()
+:
+new Date(payment.createdAt)
+.toLocaleDateString()
+}
+
+</Text>
+
+</Table.Cell>
+
+
+
+<Table.Cell>
+
+
+<Badge
+colorPalette="green"
+variant="subtle"
+borderRadius="full"
+>
+
+SUCCESS
+
+</Badge>
+
+
+</Table.Cell>
+
+
+</Table.Row>
+
+
+))
+
+}
+
+
+</Table.Body>
+
+
+</Table.Root>
+
+
+</Box>
+
+)
+
+}
+
+
+</Box>
+
 
         {/* LEGAL DOCUMENTS */}
         <Box
