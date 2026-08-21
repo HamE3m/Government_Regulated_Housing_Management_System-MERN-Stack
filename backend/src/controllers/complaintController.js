@@ -3,6 +3,7 @@ import Tenant from "../models/tenant.js";
 import Building from "../models/building.js";
 import Apartment from "../models/apartment.js";
 import Landlord from "../models/landlord.js";
+import { notifyLandlordAboutComplaint } from "../services/notificationService.js";
 
 export async function createComplaint(req, res) {
   try {
@@ -91,7 +92,8 @@ export async function createComplaint(req, res) {
     });
 
     await complaint.save();
-
+    await notifyLandlordAboutComplaint(complaint);
+    
     res.status(201).json({
       success: true,
       message: "Complaint submitted successfully",
@@ -265,6 +267,7 @@ export async function updateComplaint(req, res) {
     }
 
     await complaint.save();
+    await notifyLandlordAboutComplaint(complaint);
 
     res.status(200).json({
       success: true,

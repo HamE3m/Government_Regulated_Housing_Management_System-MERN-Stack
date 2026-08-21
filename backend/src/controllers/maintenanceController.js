@@ -1,6 +1,7 @@
 import Maintenance from "../models/maintenance.js";
 import Tenant from "../models/tenant.js";
 import mongoose from "mongoose";
+import { notifyLandlordAboutMaintenance } from "../services/notificationService.js";
 
 // Tenant creates maintenance request
 
@@ -61,7 +62,7 @@ export async function createMaintenanceRequest(req, res) {
 
 
         await maintenance.save();
-
+        await notifyLandlordAboutMaintenance(maintenance);
 
         res.status(201).json({
 

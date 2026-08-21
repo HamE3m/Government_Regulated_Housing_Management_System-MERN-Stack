@@ -19,7 +19,10 @@ import paymentRoutes from './routes/paymentRoutes.js';
 import maintenanceRoutes from './routes/maintenanceRoutes.js';
 import descoRoutes from './routes/descoRoutes.js';
 import inspectionRoutes from "./routes/inspectionRoutes.js";
+import notificationRoutes from './routes/notificationRoutes.js';
+
 dotenv.config();
+
 
 
 const app = express();
@@ -45,10 +48,9 @@ app.use("/api/desco", descoRoutes);
 
 app.use("/api/inspections", inspectionRoutes);
 
+app.use("/api/notifications", notificationRoutes);
 connectDB().then(() => {
     app.listen(PORT, () => {
     console.log("Server is running on port:", PORT);
 });
 });
-
-

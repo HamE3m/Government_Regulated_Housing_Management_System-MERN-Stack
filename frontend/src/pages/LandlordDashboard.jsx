@@ -1,5 +1,4 @@
-import { Box, Button, Flex, Heading, Input, Text, Textarea, VStack, HStack, Image } from "@chakra-ui/react";
-
+import { Box, Button, Flex, Heading, Input, Text, Textarea, VStack, HStack, Image, IconButton, Spinner, Badge } from "@chakra-ui/react";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 import toast, { Toaster } from "react-hot-toast";
@@ -148,10 +147,87 @@ const [maintenanceLoading, setMaintenanceLoading] = useState(false);
 
 const [inspections, setInspections] = useState([]);
 const [inspectionLoading, setInspectionLoading] = useState(false);
+const [notifications, setNotifications] = useState([]);
+const [unreadCount, setUnreadCount] = useState(0);
+const [notificationOpen, setNotificationOpen] = useState(false);
+const [notificationLoading, setNotificationLoading] = useState(false);
 
 // =========================================================
 // LOAD LANDLORD
 // =========================================================
+
+
+const fetchNotifications = async (landlordId) => {
+  try {
+    setNotificationLoading(true);
+
+    const response = await fetch(
+      `http://localhost:5001/api/notifications/${landlordId}`
+    );
+
+    const data = await response.json();
+    console.log("NOTIFICATION RESPONSE:", data);
+
+    if (!response.ok || !data.success) {
+      console.error(
+        data.message || "Failed to load notifications."
+      );
+      return;
+    }
+
+    setNotifications(data.notifications || []);
+    setUnreadCount(data.unreadCount || 0);
+
+  } catch (error) {
+    console.error(
+      "Notification fetch error:",
+      error
+    );
+  } finally {
+    setNotificationLoading(false);
+  }
+};
+
+const markAllNotificationsAsRead = async () => {
+    if (!landlord?._id) {
+        return;
+    }
+
+    try {
+        const response = await fetch(
+            `http://localhost:5001/api/notifications/${landlord._id}/read-all`,
+            {
+                method: "PUT",
+            }
+        );
+
+        const data = await response.json();
+
+        if (!response.ok || !data.success) {
+            console.error(
+                data.message || "Failed to mark notifications as read"
+            );
+            return;
+        }
+
+        setNotifications((previous) =>
+            previous.map((notification) => ({
+                ...notification,
+                isRead: true,
+            }))
+        );
+
+        setUnreadCount(0);
+
+    } catch (error) {
+        console.error(
+            "Mark all notifications as read error:",
+            error
+        );
+    }
+};
+
+
 
 useEffect(() => {
  const loggedInLandlord =
@@ -182,6 +258,7 @@ useEffect(() => {
   fetchMaintenanceRequests(
  landlordData._id
 );
+  fetchNotifications(landlordData._id);
 }, [navigate]);
 
 useEffect(() => {
@@ -1923,6 +2000,101 @@ const handleUpdateComplaint = async (complaintId) => {
   }
 };
 
+
+const markNotificationAsRead = async (
+  notificationId
+) => {
+  try {
+    const response = await fetch(
+      `http://localhost:5001/api/notifications/${notificationId}/read`,
+      {
+        method: "PUT",
+      }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok || !data.success) {
+      return;
+    }
+
+    setNotifications((previous) =>
+      previous.map((notification) =>
+        notification._id === notificationId
+          ? {
+              ...notification,
+              isRead: true,
+            }
+          : notification
+      )
+    );
+
+    setUnreadCount((previous) =>
+      Math.max(previous - 1, 0)
+    );
+
+  } catch (error) {
+    console.error(
+      "Mark notification as read error:",
+      error
+    );
+  }
+};
+
+
+const handleNotificationClick = async (
+  notification
+) => {
+  if (!notification.isRead) {
+    await markNotificationAsRead(
+      notification._id
+    );
+  }
+
+  setNotificationOpen(false);
+
+  if (!notification.relatedId) {
+    return;
+  }
+
+  switch (notification.type) {
+
+    case "rent_paid":
+      // We will connect this to the payment section later.
+      break;
+
+    case "complaint":
+      // We will connect this to the complaint section later.
+      break;
+
+    case "maintenance":
+      // We will connect this to the maintenance section later.
+      break;
+
+    case "announcement":
+      // Landlords don't currently receive announcement notifications.
+      break;
+
+    default:
+      break;
+  }
+};
+
+const formatNotificationDate = (date) => {
+  if (!date) {
+    return "";
+  }
+
+  return new Date(date).toLocaleString(
+    "en-US",
+    {
+      month: "short",
+      day: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+    }
+  );
+};
 // =========================================================
 // LOGOUT
 // =========================================================
@@ -1970,22 +2142,200 @@ return (
     <Heading size="lg">
       Landlord Dashboard
     </Heading>
+    <HStack gap={3}>
+      {/* Notification */}
+      <Box position="relative">
+        <IconButton
+          aria-label="Notifications"
+          variant="ghost"
+          color="white"
+          size="lg"
+          onClick={() =>
+            setNotificationOpen(
+              (previous) => !previous
+            )
+          }
+          _hover={{
+            bg: "blue.800",
+          }}
+        >
+          🔔
+        </IconButton>
 
- <HStack gap={3}>
-  <Button
-   colorPalette="blue"
-   onClick={() => navigate("/")}
-  >
-   Homepage
-  </Button>
+        {unreadCount > 0 && (
+          <Badge
+            position="absolute"
+            top="-1"
+            right="-1"
+            bg="red.500"
+            color="white"
+            borderRadius="full"
+            fontSize="10px"
+            minW="18px"
+            h="18px"
+            display="flex"
+            alignItems="center"
+            justifyContent="center"
+          >
+            {unreadCount > 99
+              ? "99+"
+              : unreadCount}
+          </Badge>
+        )}
 
-  <Button
-    colorPalette="red"
-    onClick={logout}
-  >
-    Logout
-  </Button>
- </HStack>
+        {/* Dropdown */}
+        {notificationOpen && (
+          <Box
+            position="absolute"
+            top="calc(100% + 8px)"
+            right="0"
+            width="350px"
+            bg="white"
+            color="gray.800"
+            borderRadius="md"
+            boxShadow="lg"
+            border="1px solid"
+            borderColor="gray.200"
+            zIndex={1000}
+            overflow="hidden"
+          >
+            {/* Header */}
+            <Flex
+              justify="space-between"
+              align="center"
+              px={4}
+              py={3}
+              borderBottom="1px solid"
+              borderColor="gray.200"
+            >
+              <Text fontWeight="bold">
+                Notifications
+              </Text>
+
+              {unreadCount > 0 && (
+                <Button
+                  size="xs"
+                  variant="ghost"
+                  onClick={
+                    markAllNotificationsAsRead
+                  }
+                >
+                  Mark all as read
+                </Button>
+              )}
+            </Flex>
+
+            {/* Notifications */}
+            <Box
+              maxH="400px"
+              overflowY="auto"
+            >
+              {notificationLoading ? (
+                <Flex
+                  justify="center"
+                  p={6}
+                >
+                  <Spinner />
+                </Flex>
+
+              ) : notifications.length === 0 ? (
+
+                <Text
+                  textAlign="center"
+                  color="gray.500"
+                  py={8}
+                >
+                  No notifications
+                </Text>
+
+              ) : (
+
+                notifications.map(
+                  (notification) => (
+                    <Box
+                      key={notification._id}
+                      px={4}
+                      py={3}
+                      borderBottom="1px solid"
+                      borderColor="gray.100"
+                      bg={
+                        notification.isRead
+                          ? "white"
+                          : "blue.50"
+                      }
+                      cursor="pointer"
+                      onClick={() =>
+                        markNotificationAsRead(
+                          notification._id
+                        )
+                      }
+                      _hover={{
+                        bg: "gray.50",
+                      }}
+                    >
+                      <Flex
+                        align="center"
+                        gap={2}
+                      >
+                        <Text
+                          fontWeight="bold"
+                          fontSize="sm"
+                        >
+                          {notification.title}
+                        </Text>
+
+                        {!notification.isRead && (
+                          <Box
+                            w="7px"
+                            h="7px"
+                            bg="blue.500"
+                            borderRadius="full"
+                          />
+                        )}
+                      </Flex>
+
+                      <Text
+                        fontSize="sm"
+                        color="gray.600"
+                        mt={1}
+                      >
+                        {notification.message}
+                      </Text>
+
+                      <Text
+                        fontSize="xs"
+                        color="gray.400"
+                        mt={1}
+                      >
+                        {formatNotificationDate(
+                          notification.createdAt
+                        )}
+                      </Text>
+                    </Box>
+                  )
+                )
+              )}
+            </Box>
+          </Box>
+        )}
+      </Box>
+
+      {/* Your existing Homepage button */}
+      <Button
+        colorPalette="blue"
+        onClick={() => navigate("/")}
+      >
+        Homepage
+      </Button>
+
+      {/* Your existing Logout button */}
+      <Button
+        colorPalette="red"
+        onClick={logout}
+      >
+        Logout
+      </Button>
+    </HStack>
 </Flex>
 
 

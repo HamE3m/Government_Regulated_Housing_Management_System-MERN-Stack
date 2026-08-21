@@ -1,6 +1,7 @@
 import axios from "axios";
 import { v4 as uuidv4 } from "uuid";
 import paymentModel from "../models/payment.js";
+import { notifyLandlordAboutRentPayment } from "../services/notificationService.js";
 
 function getBkashHeaders(token) {
     return {
@@ -102,7 +103,7 @@ export async function call_back(req, res) {
                 payment.status = "completed";
 
                 await payment.save();
-
+                await notifyLandlordAboutRentPayment(payment);
                 return res.redirect(
                     `http://localhost:5173/tenantdashboard?message=Payment successful`
                 );

@@ -12,6 +12,8 @@ import {
   Spinner,
   Badge,
   SimpleGrid,
+  IconButton,
+  Portal,
 } from "@chakra-ui/react";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
@@ -43,6 +45,13 @@ const TenantDashboard = () => {
   const [submittingComplaint, setSubmittingComplaint] = useState(false);
   const [payments, setPayments] = useState([]);
 const [paymentLoading, setPaymentLoading] = useState(true);
+
+// Notification States
+const [notifications, setNotifications] = useState([]);
+const [unreadCount, setUnreadCount] = useState(0);
+const [notificationOpen, setNotificationOpen] = useState(false);
+const [notificationLoading, setNotificationLoading] = useState(false);
+
   // =========================================================
 // MAINTENANCE REQUEST
 // =========================================================
@@ -237,9 +246,31 @@ const [submittingMaintenance, setSubmittingMaintenance] = useState(false);
 
 };
 
+const fetchNotifications = async () => {
+    try {
+        setNotificationLoading(true);
+
+        const response = await fetch(
+            `http://localhost:5001/api/notifications/${tenantData._id}`
+        );
+
+        const data = await response.json();
+
+        if (data.success) {
+            setNotifications(data.notifications || []);
+            setUnreadCount(data.unreadCount || 0);
+        }
+    } catch (error) {
+        console.error("Notification fetch error:", error);
+    } finally {
+        setNotificationLoading(false);
+    }
+};
+
     fetchDocuments();
     fetchComplaints();
     fetchPayments();
+    fetchNotifications();
   }, [navigate]);
 
   // =========================================================
@@ -318,7 +349,106 @@ const [submittingMaintenance, setSubmittingMaintenance] = useState(false);
         }
     }
 
- 
+    const markNotificationAsRead = async (notificationId) => {
+        try {
+            const response = await fetch(
+                `http://localhost:5001/api/notifications/${notificationId}/read`,
+                {
+                    method: "PUT",
+                }
+            );
+
+            const data = await response.json();
+
+            if (data.success) {
+                setNotifications((previous) =>
+                    previous.map((notification) =>
+                        notification._id === notificationId
+                            ? { ...notification, isRead: true }
+                            : notification
+                    )
+                );
+
+                setUnreadCount((previous) =>
+                    Math.max(previous - 1, 0)
+                );
+            }
+        } catch (error) {
+            console.error(
+                "Mark notification as read error:",
+                error
+            );
+        }
+    }; 
+    const markAllNotificationsAsRead = async () => {
+        try {
+            const response = await fetch(
+                `http://localhost:5001/api/notifications/${tenant._id}/read-all`,
+                {
+                    method: "PUT",
+                }
+            );
+
+            const data = await response.json();
+
+            if (data.success) {
+                setNotifications((previous) =>
+                    previous.map((notification) => ({
+                        ...notification,
+                        isRead: true,
+                    }))
+                );
+
+                setUnreadCount(0);
+            }
+        } catch (error) {
+            console.error(
+                "Mark all notifications error:",
+                error
+            );
+        }
+    };
+
+    const handleNotificationClick = async (notification) => {
+      if (!notification.isRead) {
+          await markNotificationAsRead(notification._id);
+      }
+
+      setNotificationOpen(false);
+
+      if (!notification.relatedId) {
+          return;
+      }
+
+      switch (notification.type) {
+          case "complaint":
+              navigate(
+                  `/complaints/${notification.relatedId}`
+              );
+              break;
+
+          case "maintenance":
+              navigate(
+                  `/maintenance/${notification.relatedId}`
+              );
+              break;
+
+          case "announcement":
+              // We don't have an announcement details route yet.
+              break;
+
+          case "rent_due":
+              // We can connect this to payment later.
+              break;
+
+          case "rent_paid":
+              // Mainly relevant to landlord.
+              break;
+
+          default:
+              break;
+      }
+  };
   // =========================================================
   // LOGOUT
   // =========================================================
@@ -647,6 +777,18 @@ const [submittingMaintenance, setSubmittingMaintenance] = useState(false);
     );
   };
 
+
+const formatNotificationDate = (date) => {
+    if (!date) return "";
+
+    return new Date(date).toLocaleString("en-US", {
+        month: "short",
+        day: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
+    });
+};
+
   if (!tenant) {
     return null;
   }
@@ -663,27 +805,275 @@ const [submittingMaintenance, setSubmittingMaintenance] = useState(false);
         px={10}
         py={5}
         boxShadow="md"
-      >
+    >
         <Heading size="lg">
-          Tenant Dashboard
+            Tenant Dashboard
         </Heading>
 
-        <HStack gap={3}>
-          <Button
-            colorPalette="blue"
-            onClick={() => navigate("/")}
-          >
-            Homepage
-          </Button>
+        <HStack gap={3} position="relative">
 
-          <Button
-            colorPalette="red"
-            onClick={logout}
-          >
-            Logout
-          </Button>
+            {/* NOTIFICATION AREA */}
+            <Box position="relative">
+
+                <IconButton
+                    aria-label="Notifications"
+                    variant="ghost"
+                    color="white"
+                    size="lg"
+                    onClick={() =>
+                        setNotificationOpen(
+                            (previous) => !previous
+                        )
+                    }
+                    _hover={{
+                        bg: "blue.800",
+                    }}
+                >
+                    🔔
+
+                    {unreadCount > 0 && (
+                        <Badge
+                            position="absolute"
+                            top="-1"
+                            right="-1"
+                            bg="red.500"
+                            color="white"
+                            borderRadius="full"
+                            fontSize="10px"
+                            minW="18px"
+                            h="18px"
+                            display="flex"
+                            alignItems="center"
+                            justifyContent="center"
+                            px={1}
+                        >
+                            {unreadCount > 99
+                                ? "99+"
+                                : unreadCount}
+                        </Badge>
+                    )}
+                </IconButton>
+
+                {/* NOTIFICATION DROPDOWN */}
+                {notificationOpen && (
+                    <Box
+                        position="absolute"
+                        top="calc(100% + 10px)"
+                        right="0"
+                        width="380px"
+                        maxH="500px"
+                        bg="white"
+                        color="gray.800"
+                        borderRadius="xl"
+                        boxShadow="xl"
+                        border="1px solid"
+                        borderColor="gray.200"
+                        zIndex={1000}
+                        overflow="hidden"
+                    >
+
+                        {/* DROPDOWN HEADER */}
+                        <Flex
+                            justify="space-between"
+                            align="center"
+                            p={4}
+                            borderBottom="1px solid"
+                            borderColor="gray.200"
+                        >
+                            <Box>
+                                <Text
+                                    fontWeight="bold"
+                                    fontSize="lg"
+                                >
+                                    Notifications
+                                </Text>
+
+                                {unreadCount > 0 && (
+                                    <Text
+                                        fontSize="sm"
+                                        color="gray.500"
+                                    >
+                                        {unreadCount} unread
+                                    </Text>
+                                )}
+                            </Box>
+
+                            {unreadCount > 0 && (
+                                <Button
+                                    size="sm"
+                                    variant="ghost"
+                                    colorPalette="blue"
+                                    onClick={
+                                        markAllNotificationsAsRead
+                                    }
+                                >
+                                    Mark all as read
+                                </Button>
+                            )}
+                        </Flex>
+
+                        {/* NOTIFICATION LIST */}
+                        <Box
+                            maxH="420px"
+                            overflowY="auto"
+                        >
+
+                            {notificationLoading ? (
+                                <Flex
+                                    justify="center"
+                                    p={8}
+                                >
+                                    <Spinner
+                                        size="md"
+                                        color="blue.500"
+                                    />
+                                </Flex>
+
+                            ) : notifications.length === 0 ? (
+
+                                <Box
+                                    p={8}
+                                    textAlign="center"
+                                >
+                                    <Text
+                                        fontSize="2xl"
+                                        mb={2}
+                                    >
+                                        🔔
+                                    </Text>
+
+                                    <Text
+                                        fontWeight="semibold"
+                                        color="gray.600"
+                                    >
+                                        No notifications
+                                    </Text>
+
+                                    <Text
+                                        fontSize="sm"
+                                        color="gray.400"
+                                        mt={1}
+                                    >
+                                        You're all caught up.
+                                    </Text>
+                                </Box>
+
+                            ) : (
+
+                                notifications.map(
+                                    (notification) => (
+                                        <Box
+                                            key={
+                                                notification._id
+                                            }
+                                            p={4}
+                                            borderBottom="1px solid"
+                                            borderColor="gray.100"
+                                            bg={
+                                                notification.isRead
+                                                    ? "white"
+                                                    : "blue.50"
+                                            }
+                                            cursor={
+                                                notification.relatedId
+                                                    ? "pointer"
+                                                    : "default"
+                                            }
+                                            _hover={{
+                                                bg: "gray.50",
+                                            }}
+                                            onClick={() =>
+                                                handleNotificationClick(
+                                                    notification
+                                                )
+                                            }
+                                        >
+
+                                            <Flex
+                                                justify="space-between"
+                                                gap={3}
+                                            >
+
+                                                <Box flex="1">
+
+                                                    <Flex
+                                                        align="center"
+                                                        gap={2}
+                                                        mb={1}
+                                                    >
+                                                        <Text
+                                                            fontWeight="bold"
+                                                            fontSize="sm"
+                                                        >
+                                                            {
+                                                                notification.title
+                                                            }
+                                                        </Text>
+
+                                                        {!notification.isRead && (
+                                                            <Box
+                                                                w="7px"
+                                                                h="7px"
+                                                                bg="blue.500"
+                                                                borderRadius="full"
+                                                            />
+                                                        )}
+                                                    </Flex>
+
+                                                    <Text
+                                                        fontSize="sm"
+                                                        color="gray.600"
+                                                        lineHeight="1.4"
+                                                    >
+                                                        {
+                                                            notification.message
+                                                        }
+                                                    </Text>
+
+                                                    <Text
+                                                        fontSize="xs"
+                                                        color="gray.400"
+                                                        mt={2}
+                                                    >
+                                                        {formatNotificationDate(
+                                                            notification.createdAt
+                                                        )}
+                                                    </Text>
+
+                                                </Box>
+
+                                            </Flex>
+
+                                        </Box>
+                                    )
+                                )
+                            )}
+
+                        </Box>
+
+                    </Box>
+                )}
+
+            </Box>
+
+            {/* HOMEPAGE */}
+            <Button
+                colorPalette="blue"
+                onClick={() => navigate("/")}
+            >
+                Homepage
+            </Button>
+
+            {/* LOGOUT */}
+            <Button
+                colorPalette="red"
+                onClick={logout}
+            >
+                Logout
+            </Button>
+
         </HStack>
-      </Flex>
+    </Flex>
 
       <Box maxW="1300px" mx="auto" p={8}>
 
