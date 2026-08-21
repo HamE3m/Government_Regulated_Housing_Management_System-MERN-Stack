@@ -27,6 +27,16 @@ const TenantDashboard = () => {
     description: "",
   });
   const [submittingComplaint, setSubmittingComplaint] = useState(false);
+  // =========================================================
+// MAINTENANCE REQUEST
+// =========================================================
+
+const [maintenanceForm, setMaintenanceForm] = useState({
+  issue: "",
+  description: "",
+});
+
+const [submittingMaintenance, setSubmittingMaintenance] = useState(false);
 
   // =========================================================
   // REVIEWS
@@ -45,6 +55,7 @@ const TenantDashboard = () => {
   const [buildingRating, setBuildingRating] = useState(0);
   const [totalReviews, setTotalReviews] = useState(0);
   const [reviewsLoading, setReviewsLoading] = useState(true);
+  
 
   // =========================================================
   // LOAD TENANT DATA
@@ -170,6 +181,78 @@ const TenantDashboard = () => {
     localStorage.removeItem("tenant");
     navigate("/login");
   };
+
+
+  const handleMaintenanceInputChange = (e) => {
+  const { name, value } = e.target;
+
+  setMaintenanceForm((previous) => ({
+    ...previous,
+    [name]: value,
+  }));
+};
+
+
+  const handleSubmitMaintenance = async (e) => {
+  e.preventDefault();
+
+  if (!tenant?._id) {
+    alert("Tenant information missing");
+    return;
+  }
+
+  try {
+    setSubmittingMaintenance(true);
+
+    const response = await fetch(
+      "http://localhost:5001/api/maintenance/create",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+
+        body: JSON.stringify({
+          tenantId: tenant._id,
+          issue: maintenanceForm.issue,
+          description: maintenanceForm.description,
+        }),
+      }
+    );
+
+
+    const data = await response.json();
+
+
+    if (data.success) {
+
+      alert("Maintenance request submitted successfully.");
+
+      setMaintenanceForm({
+        issue: "",
+        description: "",
+      });
+
+    } else {
+
+      alert(data.message || "Failed to submit request.");
+
+    }
+
+
+  } catch(error){
+
+    console.error(error);
+    alert("Something went wrong.");
+
+  } finally {
+
+    setSubmittingMaintenance(false);
+
+  }
+
+};
+
 
   // =========================================================
   // COMPLAINT
@@ -684,6 +767,91 @@ const TenantDashboard = () => {
             </Flex>
           )}
         </Box>
+
+            {/* MAINTENANCE REQUEST */}
+
+<Box
+  bg="white"
+  p={8}
+  borderRadius="xl"
+  boxShadow="md"
+  mb={8}
+>
+
+<Heading size="md" color="blue.900" mb={6}>
+  Maintenance Request
+</Heading>
+
+
+<form onSubmit={handleSubmitMaintenance}>
+
+<VStack align="stretch" gap={5}>
+
+<Box>
+<Text mb={2} fontWeight="semibold">
+Issue
+</Text>
+
+<Input
+name="issue"
+placeholder="Example: Water leakage"
+value={maintenanceForm.issue}
+onChange={handleMaintenanceInputChange}
+required
+/>
+
+</Box>
+
+
+<Box>
+
+<Text mb={2} fontWeight="semibold">
+Description
+</Text>
+
+
+<Textarea
+
+name="description"
+
+placeholder="Describe the problem..."
+
+value={maintenanceForm.description}
+
+onChange={handleMaintenanceInputChange}
+
+required
+
+minH="120px"
+
+/>
+
+</Box>
+
+
+<Button
+
+type="submit"
+
+colorPalette="blue"
+
+loading={submittingMaintenance}
+
+loadingText="Submitting..."
+
+>
+
+Submit Maintenance Request
+
+</Button>
+
+
+</VStack>
+
+</form>
+
+</Box>
+
 
         {/* COMPLAINT MANAGEMENT */}
         <Box

@@ -134,6 +134,15 @@ const [complaints, setComplaints] = useState([]);
 const [complaintsLoading, setComplaintsLoading] = useState(false);
 const [complaintUpdates, setComplaintUpdates] = useState({});
 
+
+    // =========================================================
+// MAINTENANCE STATES
+// =========================================================
+
+const [maintenanceRequests, setMaintenanceRequests] = useState([]);
+const [maintenanceLoading, setMaintenanceLoading] = useState(false);
+
+
 // =========================================================
 // LOAD LANDLORD
 // =========================================================
@@ -161,6 +170,9 @@ useEffect(() => {
   );
 
   fetchComplaints(landlordData._id);
+  fetchMaintenanceRequests(
+ landlordData._id
+);
 }, [navigate]);
 
 useEffect(() => {
@@ -1738,7 +1750,7 @@ const handleDeleteDocument = async (
   }
 };
 
-
+    
 
 // =========================================================
 // COMPLAINT MANAGEMENT FUNCTIONS
@@ -1779,6 +1791,59 @@ const handleComplaintUpdateChange = (complaintId, field, value) => {
     },
   }));
 };
+
+    // =========================================================
+// GET MAINTENANCE REQUESTS
+// =========================================================
+
+const fetchMaintenanceRequests = async (landlordId) => {
+
+  try {
+
+    setMaintenanceLoading(true);
+
+    const response = await fetch(
+      `http://localhost:5001/api/maintenance/landlord/${landlordId}`
+    );
+
+
+    const data = await response.json();
+
+
+    if (!response.ok || !data.success) {
+
+      toast.error(
+        data.message || 
+        "Failed to load maintenance requests."
+      );
+
+      return;
+    }
+
+
+    setMaintenanceRequests(
+      data.requests || []
+    );
+
+
+  } catch(error){
+
+    console.error(error);
+
+    toast.error(
+      "Unable to load maintenance requests."
+    );
+
+
+  } finally {
+
+    setMaintenanceLoading(false);
+
+  }
+
+};
+
+
 
 const handleUpdateComplaint = async (complaintId) => {
   const update = complaintUpdates[complaintId];
@@ -3966,6 +4031,195 @@ landlord.buildings.length > 0 ? (
 
 </Box>
 
+
+  {/* =====================================================
+   MAINTENANCE MANAGEMENT
+====================================================== */}
+
+<Box
+ bg="white"
+ p={{ base:5, md:8 }}
+ borderRadius="xl"
+ boxShadow="md"
+ mb={8}
+>
+
+<Box mb={6}>
+
+<Heading 
+ size="md"
+ color="blue.900"
+>
+Maintenance Requests
+</Heading>
+
+
+<Text color="gray.500" mt={1}>
+View maintenance problems reported by tenants.
+</Text>
+
+</Box>
+
+
+{
+maintenanceLoading ? (
+
+<Text color="gray.500">
+Loading maintenance requests...
+</Text>
+
+
+) : maintenanceRequests.length === 0 ? (
+
+<Box
+p={8}
+textAlign="center"
+border="1px dashed"
+borderColor="gray.300"
+borderRadius="lg"
+>
+
+<Text color="gray.500">
+No maintenance requests submitted yet.
+</Text>
+
+</Box>
+
+
+) : (
+
+<VStack
+align="stretch"
+gap={5}
+>
+
+
+{
+maintenanceRequests.map(
+(request)=>(
+
+
+<Box
+
+key={request._id}
+
+p={6}
+
+border="1px solid"
+
+borderColor="gray.200"
+
+borderRadius="lg"
+
+bg="gray.50"
+
+>
+
+
+<Heading
+size="sm"
+color="blue.900"
+mb={3}
+>
+
+{request.issue}
+
+</Heading>
+
+
+<Box
+bg="white"
+p={4}
+borderRadius="md"
+mb={4}
+>
+
+
+<Text fontWeight="bold">
+Tenant Information
+</Text>
+
+
+<Text>
+Name:{" "}
+
+{
+request.tenant
+?
+`${request.tenant.first_name} ${request.tenant.last_name}`
+:
+"Unknown"
+}
+
+</Text>
+
+
+<Text>
+Apartment:
+
+{" "}
+
+{
+request.apartment?.unit ||
+"Unknown"
+}
+
+</Text>
+
+
+<Text>
+Building:
+
+{" "}
+
+{
+request.building?.name ||
+"Unknown"
+}
+
+</Text>
+
+
+</Box>
+
+
+<Box
+bg="white"
+p={4}
+borderRadius="md"
+>
+
+
+<Text fontWeight="bold">
+Problem Description
+</Text>
+
+
+<Text>
+{request.description}
+</Text>
+
+
+</Box>
+
+
+</Box>
+
+
+)
+
+)
+
+}
+
+
+</VStack>
+
+)
+
+}
+
+</Box>
 
 
 

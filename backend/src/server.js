@@ -11,9 +11,12 @@ import tenantRoutes from './routes/tenantRoutes.js';
 import expenseRoutes from './routes/expenseRoutes.js';
 import {connectDB} from './config/db.js';
 import dotenv from 'dotenv';
+
 import legalDocumentRoutes from './routes/legalDocumentRoute.js';
 import complaintRoutes from './routes/complaintRoute.js';
 import reviewRoutes from "./routes/reviewRoute.js";
+
+import maintenanceRoutes from './routes/maintenanceRoutes.js';
 
 dotenv.config();
 
@@ -31,9 +34,13 @@ app.use("/api/apartments", apartmentRoutes);
 app.use("/api/landlords", landlordRoutes);
 app.use("/api/tenants", tenantRoutes);
 app.use("/api/expenses", expenseRoutes);
+
 app.use("/api/documents", legalDocumentRoutes);
 app.use("/api/complaints", complaintRoutes);
 app.use("/api/reviews", reviewRoutes);
+
+app.use("/api/maintenance", maintenanceRoutes);
+
 connectDB().then(() => {
     app.listen(PORT, () => {
     console.log("Server is running on port:", PORT);
