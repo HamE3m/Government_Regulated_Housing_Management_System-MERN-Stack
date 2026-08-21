@@ -1,12 +1,42 @@
 import mongoose from 'mongoose';
 
-const expenseSchema = new mongoose.Schema({
-  landlordId: { type: mongoose.Schema.Types.ObjectId, ref: 'Landlord', required: true },
-  buildingId: { type: mongoose.Schema.Types.ObjectId, ref: 'Building', required: true },
-  title: { type: String, required: true },
-  amount: { type: Number, required: true },
-  category: { type: String, enum: ['Maintenance', 'Utility', 'Tax', 'Other'], default: 'Other' },
-  date: { type: Date, default: Date.now }
-});
+const expenseSchema = new mongoose.Schema(
+    {
+        landlord: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: 'Landlord',
+            required: true
+        },
 
-export default mongoose.model('Expense', expenseSchema);
+        building: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: 'Building',
+            required: true
+        },
+
+        amount: {
+            type: Number,
+            required: true,
+            min: 0
+        },
+
+        reason: {
+            type: String,
+            required: true
+        },
+
+        description: {
+            type: String,
+            required: false
+        },
+
+        date: {
+            type: Date,
+            default: Date.now
+        }
+    }
+);
+
+const Expense = mongoose.model('Expense', expenseSchema);
+
+export default Expense;

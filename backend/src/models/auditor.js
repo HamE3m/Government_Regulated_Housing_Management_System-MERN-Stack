@@ -1,3 +1,5 @@
+import mongoose from 'mongoose';
+
 const auditorSchema = new mongoose.Schema(
     {
         first_name: {
@@ -21,10 +23,14 @@ const auditorSchema = new mongoose.Schema(
             required: true
         },
         profilePicture: {
-            type: Image,
+            type: String,
             required: false
+        },
+        nid: {
+            type: String,
+            required: true,
+            unique: true
         }
-
     }
 );
 

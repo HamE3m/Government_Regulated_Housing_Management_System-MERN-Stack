@@ -10,7 +10,7 @@ const TenantDashboard = () => {
   const [documentsLoading, setDocumentsLoading] = useState(true);
 
   // DESCO States
-  const [descoInfo, setDescoInfo] = useState(null);
+  const [descoInfo, setDescoInfo] = useState(null); 
   const [rechargeHistory, setRechargeHistory] = useState([]);
   const [usageHistory, setUsageHistory] = useState([]);
 
@@ -28,36 +28,24 @@ const TenantDashboard = () => {
   const tenantData = JSON.parse(loggedInTenant);
   setTenant(tenantData);
 
-  // Fetch Desco Data
+// Fetch DESCO data ________________________________________________________________________________________________________________________________
   const fetchDescoData = async () => {
       if (!tenantData?.apartment?._id) {
           return;
       }
-
       if (!tenantData?.apartment?.desco_account) {
           return;
       }
-
       setDescoLoading(true);
       setDescoError("");
 
       try {
           const apartmentId = tenantData.apartment._id;
 
-          const [
-              balanceResponse,
-              rechargeResponse,
-              usageResponse
-          ] = await Promise.all([
-              fetch(
-                  `http://localhost:5001/api/desco/apartment/${apartmentId}`
-              ),
-              fetch(
-                  `http://localhost:5001/api/desco/apartment/${apartmentId}/recharge-history`
-              ),
-              fetch(
-                  `http://localhost:5001/api/desco/apartment/${apartmentId}/usage-history`
-              )
+          const [ balanceResponse, rechargeResponse, usageResponse] = await Promise.all([ //Promise all because fetching all three data at the same time
+              fetch(`http://localhost:5001/api/desco/apartment/${apartmentId}`),
+              fetch(`http://localhost:5001/api/desco/apartment/${apartmentId}/recharge-history`),
+              fetch(`http://localhost:5001/api/desco/apartment/${apartmentId}/usage-history`)
           ]);
 
           const balanceResult = await balanceResponse.json();
@@ -66,28 +54,19 @@ const TenantDashboard = () => {
           console.log("Recharge API response:", rechargeResult);
           console.log("Usage API response:", usageResult);
 
-
-
-          // Balance + customer information
+          // Check Balance + customer information
           if (!balanceResponse.ok || !balanceResult.success) {
-              throw new Error(
-                  balanceResult.message ||
-                  "Failed to fetch DESCO information"
-              );
+              throw new Error( balanceResult.message || "Failed to fetch DESCO information" );
           }
-
           setDescoInfo(balanceResult.data);
-
           if (rechargeResult.success) {
               console.log("Recharge history:", rechargeResult.history);
               setRechargeHistory(rechargeResult.history || []);
           }
-
           if (usageResult.success) {
               console.log("Usage history:", usageResult.usage);
               setUsageHistory(usageResult.usage || []);
           }
-
       } catch (error) {
           console.error("DESCO error:", error);
           setDescoError(error.message);
@@ -95,8 +74,8 @@ const TenantDashboard = () => {
           setDescoLoading(false);
       }
   };
-
   fetchDescoData();
+
 
   const fetchDocuments = async () => {
     try {
@@ -466,485 +445,385 @@ const TenantDashboard = () => {
 
 
 
-        {/* DESCO Account Information */}
-        <Box
-            bg="white"
-            p={8}
-            borderRadius="xl"
-            boxShadow="md"
-            mb={8}
-        >
-            <Flex
-                justify="space-between"
-                align="center"
-                mb={6}
+        {/* DESCO data */}
+        <Box>
+
+            {/* ACCOUNT INFORMATION */}
+            <Box
+                p={5}
+                bg="gray.50"
+                borderRadius="lg"
+                border="1px solid"
+                borderColor="gray.200"
             >
-                <Box>
-                    <Heading
-                        size="md"
-                        color="blue.900"
-                    >
-                        DESCO Electricity
-                    </Heading>
-
-                    <Text
-                        color="gray.500"
-                        fontSize="sm"
-                        mt={1}
-                    >
-                        Your prepaid electricity account
-                    </Text>
-                </Box>
-
-                {tenant.apartment?.desco_account && (
-                    <Text
-                        fontSize="sm"
-                        fontWeight="bold"
-                        color="green.600"
-                    >
-                        ● Connected
-                    </Text>
-                )}
-            </Flex>
-
-            {/* No apartment */}
-            {!tenant.apartment ? (
-
-                <Box
-                    p={5}
-                    bg="gray.50"
-                    borderRadius="lg"
-                >
-                    <Text color="gray.500">
-                        No apartment assigned.
-                    </Text>
-                </Box>
-
-            ) : !tenant.apartment.desco_account ? (
-
-                /* No DESCO account */
-                <Box
-                    p={5}
-                    bg="yellow.50"
-                    borderRadius="lg"
-                    border="1px solid"
-                    borderColor="yellow.200"
+                <Flex
+                    justify="space-between"
+                    align="center"
+                    mb={4}
                 >
                     <Heading
                         size="sm"
-                        color="yellow.800"
-                        mb={2}
+                        color="blue.900"
                     >
-                        DESCO Account Not Linked
+                        DESCO Account Information
                     </Heading>
-
-                    <Text color="gray.600">
-                        No DESCO account has been linked to your apartment.
-                    </Text>
-                </Box>
-
-            ) : descoLoading ? (
-
-                /* Loading */
-                <Flex
-                    justify="center"
-                    align="center"
-                    minH="120px"
-                >
-                    <Spinner size="lg" />
-
-                    <Text
-                        ml={4}
-                        color="gray.500"
-                    >
-                        Loading DESCO information...
-                    </Text>
                 </Flex>
 
-            ) : descoError ? (
-
-                /* Error */
-                <Box
-                    p={5}
-                    bg="red.50"
-                    borderRadius="lg"
-                    border="1px solid"
-                    borderColor="red.200"
+                <SimpleGrid
+                    columns={{
+                        base: 1,
+                        sm: 2,
+                        lg: 4
+                    }}
+                    gap={4}
                 >
-                    <Text
-                        color="red.600"
-                        fontWeight="medium"
-                    >
-                        {descoError}
-                    </Text>
-                </Box>
 
-            ) : (
-
-            /* DESCO data */
-                <Box>
-
-                    {/* Account Number + Balance */}
-                    <SimpleGrid
-                        columns={{
-                            base: 1,
-                            md: 2
-                        }}
-                        gap={5}
-                    >
-
-                        {/* Account Number */}
-                        <Box
-                            p={5}
-                            bg="blue.50"
-                            borderRadius="lg"
-                            border="1px solid"
-                            borderColor="blue.100"
+                    {/* Account Number */}
+                    <Box>
+                        <Text
+                            color="gray.500"
+                            fontSize="xs"
+                            mb={1}
                         >
-                            <Text
-                                color="gray.500"
-                                fontSize="sm"
-                                mb={1}
-                            >
-                                DESCO Account
-                            </Text>
+                            Account Number
+                        </Text>
 
-                            <Text
-                                fontWeight="bold"
-                                fontSize="lg"
-                                color="blue.900"
-                            >
-                                {tenant.apartment.desco_account}
-                            </Text>
-                        </Box>
-
-
-                        {/* Balance */}
-                        <Box
-                            p={5}
-                            bg="green.50"
-                            borderRadius="lg"
-                            border="1px solid"
-                            borderColor="green.100"
-                        >
-                            <Text
-                                color="gray.500"
-                                fontSize="sm"
-                                mb={1}
-                            >
-                                Current Balance
-                            </Text>
-
-                            <Text
-                                fontWeight="bold"
-                                fontSize="2xl"
-                                color="green.600"
-                            >
-                                ৳{descoInfo?.balance?.balance ?? "N/A"}
-                            </Text>
-                        </Box>
-
-                    </SimpleGrid>
-
-
-                    {/* Customer Information */}
-                    <Box
-                        mt={6}
-                        p={6}
-                        bg="gray.50"
-                        borderRadius="lg"
-                        border="1px solid"
-                        borderColor="gray.200"
-                    >
-
-                        <Heading
-                            size="sm"
+                        <Text
+                            fontWeight="bold"
+                            fontSize="sm"
                             color="blue.900"
-                            mb={5}
                         >
-                            Customer Information
-                        </Heading>
-
-                        <SimpleGrid
-                            columns={{
-                                base: 1,
-                                md: 2
-                            }}
-                            gap={5}
-                        >
-
-                            <Box>
-                                <Text
-                                    color="gray.500"
-                                    fontSize="sm"
-                                >
-                                    Customer Name
-                                </Text>
-
-                                <Text fontWeight="bold">
-                                    {descoInfo?.customer?.customerName || "N/A"}
-                                </Text>
-                            </Box>
-
-
-                            <Box>
-                                <Text
-                                    color="gray.500"
-                                    fontSize="sm"
-                                >
-                                    Account Number
-                                </Text>
-
-                                <Text fontWeight="bold">
-                                    {tenant.apartment.desco_account}
-                                </Text>
-                            </Box>
-
-
-                            <Box>
-                                <Text
-                                    color="gray.500"
-                                    fontSize="sm"
-                                >
-                                    Installation Address
-                                </Text>
-
-                                <Text fontWeight="bold">
-                                    {descoInfo?.customer?.installationAddress || "N/A"}
-                                </Text>
-                            </Box>
-
-
-                            <Box>
-                                <Text
-                                    color="gray.500"
-                                    fontSize="sm"
-                                >
-                                    Meter Number
-                                </Text>
-
-                                <Text fontWeight="bold">
-                                    {descoInfo?.customer?.meterNo || "N/A"}
-                                </Text>
-                            </Box>
-
-                        </SimpleGrid>
-
+                            {tenant.apartment.desco_account}
+                        </Text>
                     </Box>
 
-
-                    {/* 10 Day Electricity Usage */}
-                    <Box
-                        mt={6}
-                        p={6}
-                        bg="white"
-                        borderRadius="lg"
-                        border="1px solid"
-                        borderColor="gray.200"
-                    >
-                        <Heading
-                            size="sm"
-                            color="blue.900"
-                            mb={2}
+                    {/* Current Balance */}
+                    <Box>
+                        <Text
+                            color="gray.500"
+                            fontSize="xs"
+                            mb={1}
                         >
-                            10 Day Electricity Usage
-                        </Heading>
+                            Current Balance
+                        </Text>
+
+                        <Text
+                            fontWeight="bold"
+                            fontSize="lg"
+                            color="green.600"
+                        >
+                            ৳{descoInfo?.balance?.balance ?? "N/A"}
+                        </Text>
+                    </Box>
+
+                    {/* Customer Name */}
+                    <Box>
+                        <Text
+                            color="gray.500"
+                            fontSize="xs"
+                            mb={1}
+                        >
+                            Customer
+                        </Text>
+
+                        <Text
+                            fontWeight="bold"
+                            fontSize="sm"
+                        >
+                            {descoInfo?.customer?.customerName || "N/A"}
+                        </Text>
+                    </Box>
+
+                    {/* Meter Number */}
+                    <Box>
+                        <Text
+                            color="gray.500"
+                            fontSize="xs"
+                            mb={1}
+                        >
+                            Meter Number
+                        </Text>
+
+                        <Text
+                            fontWeight="bold"
+                            fontSize="sm"
+                        >
+                            {descoInfo?.customer?.meterNo || "N/A"}
+                        </Text>
+                    </Box>
+
+                </SimpleGrid>
+
+                {/* Address */}
+                <Box mt={4}>
+                    <Text
+                        color="gray.500"
+                        fontSize="xs"
+                        mb={1}
+                    >
+                        Address
+                    </Text>
+
+                    <Text
+                        fontWeight="bold"
+                        fontSize="sm"
+                    >
+                        {descoInfo?.customer?.installationAddress || "N/A"}
+                    </Text>
+                </Box>
+            </Box>
+
+
+            {/*  USAGE + RECHARGE HISTORY */}
+            <SimpleGrid
+                columns={{
+                    base: 1,
+                    lg: 2
+                }}
+                gap={5}
+                mt={5}
+            >
+
+                {/* 10 DAY ELECTRICITY USAGE */}
+
+                <Box
+                    p={5}
+                    bg="white"
+                    borderRadius="lg"
+                    border="1px solid"
+                    borderColor="gray.200"
+                >
+
+                    <Heading
+                        size="sm"
+                        color="blue.900"
+                        mb={1}
+                    >
+                        Last 10 Day Electricity Usage
+                    </Heading>
+
+                    <Text
+                        color="gray.500"
+                        fontSize="xs"
+                        mb={5}
+                    >
+                        in BDT
+                    </Text>
+
+                    {dailyUsageHistory.length === 0 ? (
 
                         <Text
                             color="gray.500"
                             fontSize="sm"
-                            mb={6}
                         >
-                            Daily electricity cost in BDT
+                            No usage data available.
                         </Text>
 
-                        {dailyUsageHistory.length === 0 ? (
+                    ) : (
 
-                            <Text color="gray.500">
-                                No usage data available.
-                            </Text>
-
-                        ) : (
-
-                            <Box width="100%" height="280px">
-
-                                <Flex
-                                    align="flex-end"
-                                    justify="space-between"
-                                    width="100%"
-                                    height="240px"
-                                    px={2}
-                                    gap={3}
-                                >
-
-                                    {dailyUsageHistory.map((item, index) => {
-
-                                        const value = item.consumedTaka;
-
-                                        const maxValue = Math.max(
-                                            ...dailyUsageHistory.map(
-                                                (usage) => usage.consumedTaka
-                                            ),
-                                            1
-                                        );
-
-                                        const barHeight =
-                                            (value / maxValue) * 180;
-
-                                        return (
-                                            <Flex
-                                                key={index}
-                                                direction="column"
-                                                align="center"
-                                                justify="flex-end"
-                                                height="240px"
-                                                flex="1"
-                                                minW="0"
-                                            >
-
-                                                {/* Amount */}
-                                                <Text
-                                                    fontSize="10px"
-                                                    color="gray.600"
-                                                    mb={2}
-                                                    whiteSpace="nowrap"
-                                                >
-                                                    ৳{value.toFixed(2)}
-                                                </Text>
-
-                                                {/* Bar */}
-                                                <Box
-                                                    width="100%"
-                                                    maxW="45px"
-                                                    height={`${Math.max(
-                                                        barHeight,
-                                                        value > 0 ? 5 : 2
-                                                    )}px`}
-                                                    bg="blue.500"
-                                                    borderRadius="md"
-                                                    title={`৳${value.toFixed(2)}`}
-                                                />
-
-                                                {/* Date */}
-                                                <Text
-                                                    fontSize="10px"
-                                                    color="gray.500"
-                                                    mt={2}
-                                                    whiteSpace="nowrap"
-                                                >
-                                                    {item.parsedDate.toLocaleDateString(
-                                                        "en-US",
-                                                        {
-                                                            month: "short",
-                                                            day: "numeric",
-                                                        }
-                                                    )}
-                                                </Text>
-
-                                            </Flex>
-                                        );
-                                    })}
-
-                                </Flex>
-
-                            </Box>
-                        )}
-                    </Box>
-
-
-                    {/* Recharge History */}
-                    <Box
-                        mt={6}
-                        p={5}
-                        bg="white"
-                        borderRadius="lg"
-                        border="1px solid"
-                        borderColor="gray.200"
-                    >
-                        <Flex
-                            justify="space-between"
-                            align="center"
-                            mb={3}
+                        <Box
+                            width="100%"
+                            height="280px"
                         >
-                            <Heading
-                                size="sm"
-                                color="blue.900"
+
+                            <Flex
+                                align="flex-end"
+                                justify="space-between"
+                                width="100%"
+                                height="240px"
+                                px={1}
+                                gap={2}
                             >
-                                Recharge History
-                            </Heading>
 
-                            <Text
-                                color="gray.500"
-                                fontSize="xs"
+                                {dailyUsageHistory.map((item, index) => {
+
+                                    const value =
+                                        Number(item.consumedTaka || 0);
+
+                                    const maxValue = Math.max(
+                                        ...dailyUsageHistory.map(
+                                            usage =>
+                                                Number(
+                                                    usage.consumedTaka || 0
+                                                )
+                                        ),
+                                        1
+                                    );
+
+                                    const barHeight =
+                                        (value / maxValue) * 180;
+
+                                    return (
+                                        <Flex
+                                            key={index}
+                                            direction="column"
+                                            align="center"
+                                            justify="flex-end"
+                                            height="240px"
+                                            flex="1"
+                                            minW="0"
+                                        >
+
+                                            {/* Amount */}
+                                            <Text
+                                                fontSize="9px"
+                                                color="gray.600"
+                                                mb={1}
+                                                whiteSpace="nowrap"
+                                            >
+                                                ৳{value.toFixed(2)}
+                                            </Text>
+
+                                            {/* Bar */}
+                                            <Box
+                                                width="100%"
+                                                maxW="40px"
+                                                height={`${Math.max(
+                                                    barHeight,
+                                                    value > 0 ? 5 : 2
+                                                )}px`}
+                                                bg="blue.500"
+                                                borderRadius="md"
+                                                title={`৳${value.toFixed(2)}`}
+                                            />
+
+                                            {/* Date */}
+                                            <Text
+                                                fontSize="9px"
+                                                color="gray.500"
+                                                mt={2}
+                                                whiteSpace="nowrap"
+                                            >
+                                                {item.parsedDate.toLocaleDateString(
+                                                    "en-US",
+                                                    {
+                                                        month: "short",
+                                                        day: "numeric"
+                                                    }
+                                                )}
+                                            </Text>
+
+                                        </Flex>
+                                    );
+                                })}
+
+                            </Flex>
+
+                        </Box>
+                    )}
+
+                </Box>
+
+
+                {/* 6 Month RECHARGE HISTORY */}
+                <Box
+                    p={5}
+                    bg="white"
+                    borderRadius="lg"
+                    border="1px solid"
+                    borderColor="gray.200"
+                >
+
+                    <Flex
+                        justify="space-between"
+                        align="center"
+                        mb={4}
+                    >
+                        <Heading
+                            size="sm"
+                            color="blue.900"
+                        >
+                            Recharge History
+                        </Heading>
+
+                        <Text
+                            color="gray.500"
+                            fontSize="xs"
+                        >
+                            Last 6 Months
+                        </Text>
+                    </Flex>
+
+                    {rechargeHistory.length === 0 ? (
+
+                        <Text
+                            color="gray.500"
+                            fontSize="sm"
+                        >
+                            No recharge history available.
+                        </Text>
+
+                    ) : (
+
+                        <Box
+                            overflowX="auto"
+                            maxH="280px"
+                            overflowY="auto"
+                        >
+
+                            <table
+                                style={{
+                                    width: "100%",
+                                    borderCollapse: "collapse",
+                                    fontSize: "12px"
+                                }}
                             >
-                                Last 6 months
-                            </Text>
-                        </Flex>
 
-                        {rechargeHistory.length === 0 ? (
+                                <thead>
+                                    <tr>
 
-                            <Text color="gray.500" fontSize="sm">
-                                No recharge history available.
-                            </Text>
+                                        <th
+                                            style={{
+                                                textAlign: "left",
+                                                padding: "8px",
+                                                color: "#718096",
+                                                fontWeight: "600",
+                                                borderBottom:
+                                                    "1px solid #E2E8F0"
+                                            }}
+                                        >
+                                            Date
+                                        </th>
 
-                        ) : (
+                                        <th
+                                            style={{
+                                                textAlign: "right",
+                                                padding: "8px",
+                                                color: "#718096",
+                                                fontWeight: "600",
+                                                borderBottom:
+                                                    "1px solid #E2E8F0"
+                                            }}
+                                        >
+                                            Amount
+                                        </th>
 
-                            <Box overflowX="auto">
+                                        <th
+                                            style={{
+                                                textAlign: "center",
+                                                padding: "8px",
+                                                color: "#718096",
+                                                fontWeight: "600",
+                                                borderBottom:
+                                                    "1px solid #E2E8F0"
+                                            }}
+                                        >
+                                            Status
+                                        </th>
 
-                                <table
-                                    style={{
-                                        width: "100%",
-                                        borderCollapse: "collapse",
-                                        fontSize: "12px",
-                                    }}
-                                >
+                                    </tr>
+                                </thead>
 
-                                    <thead>
-                                        <tr>
-                                            <th
-                                                style={{
-                                                    textAlign: "left",
-                                                    padding: "7px 8px",
-                                                    color: "#718096",
-                                                    fontWeight: "600",
-                                                    borderBottom: "1px solid #E2E8F0",
-                                                }}
-                                            >
-                                                Date
-                                            </th>
+                                <tbody>
 
-                                            <th
-                                                style={{
-                                                    textAlign: "right",
-                                                    padding: "7px 8px",
-                                                    color: "#718096",
-                                                    fontWeight: "600",
-                                                    borderBottom: "1px solid #E2E8F0",
-                                                }}
-                                            >
-                                                Amount
-                                            </th>
-
-                                            <th
-                                                style={{
-                                                    textAlign: "center",
-                                                    padding: "7px 8px",
-                                                    color: "#718096",
-                                                    fontWeight: "600",
-                                                    borderBottom: "1px solid #E2E8F0",
-                                                }}
-                                            >
-                                                Status
-                                            </th>
-                                        </tr>
-                                    </thead>
-
-                                    <tbody>
-
-                                        {rechargeHistory.map((item, index) => {
+                                    {rechargeHistory
+                                        .slice(0, 10)
+                                        .map((item, index) => {
 
                                             const totalAmount =
-                                                Number(item.totalAmount || 0);
+                                                Number(
+                                                    item.totalAmount || 0
+                                                );
 
                                             const date =
                                                 item.rechargeDate || "";
@@ -952,74 +831,68 @@ const TenantDashboard = () => {
                                             return (
                                                 <tr key={index}>
 
+                                                    {/* Date */}
                                                     <td
                                                         style={{
-                                                            padding: "7px 8px",
+                                                            padding: "8px",
                                                             borderBottom:
-                                                                "1px solid #EDF2F7",
+                                                                "1px solid #EDF2F7"
                                                         }}
                                                     >
                                                         {date
-                                                            ? new Date(date).toLocaleDateString(
-                                                                "en-US",
-                                                                {
-                                                                    year: "numeric",
-                                                                    month: "short",
-                                                                    day: "numeric",
-                                                                }
-                                                            )
+                                                            ? new Date(
+                                                                  date
+                                                              ).toLocaleDateString(
+                                                                  "en-US",
+                                                                  {
+                                                                      month: "short",
+                                                                      day: "numeric"
+                                                                  }
+                                                              )
                                                             : "N/A"}
                                                     </td>
 
+                                                    {/* Amount */}
                                                     <td
                                                         style={{
-                                                            padding: "7px 8px",
+                                                            padding: "8px",
                                                             textAlign: "right",
                                                             fontWeight: "bold",
                                                             color: "#16A34A",
                                                             borderBottom:
-                                                                "1px solid #EDF2F7",
+                                                                "1px solid #EDF2F7"
                                                         }}
                                                     >
                                                         ৳{totalAmount.toFixed(2)}
                                                     </td>
 
+                                                    {/* Status */}
                                                     <td
                                                         style={{
-                                                            padding: "7px 8px",
+                                                            padding: "8px",
                                                             textAlign: "center",
                                                             color:
-                                                                item.orderStatus === "Completed"
+                                                                item.orderStatus ===
+                                                                "Completed"
                                                                     ? "#16A34A"
                                                                     : "#718096",
                                                             fontWeight: "600",
                                                             borderBottom:
-                                                                "1px solid #EDF2F7",
+                                                                "1px solid #EDF2F7"
                                                         }}
                                                     >
                                                         {item.orderStatus || "N/A"}
                                                     </td>
-
                                                 </tr>
                                             );
                                         })}
-
-                                    </tbody>
-
-                                </table>
-
-                            </Box>
-                        )}
-                    </Box>
-
+                                </tbody>
+                            </table>
+                        </Box>
+                    )}
                 </Box>
-
-            )}
+            </SimpleGrid>
         </Box>
-
-
-
-
 
 
         {/* Legal Documents */}

@@ -2161,6 +2161,13 @@ return (
                       bg="white"
                       required
                     />
+                    <Text
+                      mb={2}
+                      fontWeight="semibold"
+                    >
+                      DESCO Account
+                    </Text>
+                    
                     <Input
                       name="desco_account"
                       value={apartmentForm.desco_account}

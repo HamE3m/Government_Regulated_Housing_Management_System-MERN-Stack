@@ -1,3 +1,5 @@
+import mongoose from 'mongoose';
+
 const apartmentSchema = new mongoose.Schema(
     {
         unit: {
@@ -16,7 +18,7 @@ const apartmentSchema = new mongoose.Schema(
         owner: {
             type: mongoose.Schema.Types.ObjectId,
             ref: 'Landlord',
-            required: true
+            required: false
         },
         tenant: {
             type: mongoose.Schema.Types.ObjectId,
@@ -41,8 +43,6 @@ const apartmentSchema = new mongoose.Schema(
         isOccupied: {
             type: Boolean,
             default: false
-<<<<<<< Updated upstream
-=======
         },
         listingStatus: {
             type: String,
@@ -66,11 +66,10 @@ const apartmentSchema = new mongoose.Schema(
             type: String,
             required: false,
             default: ''
->>>>>>> Stashed changes
         }
-    },      
-)
+    }
+);
 
 const Apartment = mongoose.model('Apartment', apartmentSchema);
 
-export default Apartment; 
+export default Apartment;
