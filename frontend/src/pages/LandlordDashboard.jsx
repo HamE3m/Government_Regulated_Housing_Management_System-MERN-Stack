@@ -182,7 +182,18 @@ const fetchLandlordApartments = async () => {
 
   const allApartments = [];
 
+  // Only load apartments that belong to buildings owned by this landlord
+  const landlordBuildingIds = new Set(
+    (landlord.buildings || []).map((building) =>
+      String(building._id)
+    )
+  );
+
   for (const building of landlord.buildings || []) {
+   if (!building?._id) {
+     continue;
+   }
+
    const response = await fetch(
      `http://localhost:5001/api/apartments?buildingId=${building._id}`
    );
@@ -190,16 +201,42 @@ const fetchLandlordApartments = async () => {
    const data = await response.json();
 
    if (response.ok && data.success) {
-     allApartments.push(
-       ...data.apartments.map((apartment) => ({
+     const buildingApartments = (data.apartments || [])
+       .filter((apartment) => {
+         const apartmentBuildingId =
+           apartment.building?._id ||
+           apartment.building;
+
+         return (
+           apartmentBuildingId &&
+           String(apartmentBuildingId) ===
+             String(building._id) &&
+           landlordBuildingIds.has(
+             String(apartmentBuildingId)
+           )
+         );
+       })
+       .map((apartment) => ({
          ...apartment,
          buildingInfo: building,
-       }))
-     );
+       }));
+
+     allApartments.push(...buildingApartments);
    }
   }
-  setLandlordApartments(allApartments);
-  return allApartments;
+
+  // Remove duplicate apartments before showing them in the dropdown
+  const uniqueApartments = Array.from(
+    new Map(
+      allApartments.map((apartment) => [
+        String(apartment._id),
+        apartment,
+      ])
+    ).values()
+  );
+
+  setLandlordApartments(uniqueApartments);
+  return uniqueApartments;
 
  } catch (error) {
    console.error(error);
@@ -208,7 +245,8 @@ const fetchLandlordApartments = async () => {
     "Unable to load apartments."
   );
 
-      return [];
+  setLandlordApartments([]);
+  return [];
   }
 };
 
@@ -2996,7 +3034,6 @@ landlord.buildings.length > 0 ? (
    );
 
    fetchLandlordApartments();
-   setLandlordApartments(allApartments);
 
   }}
  >
@@ -3091,7 +3128,9 @@ landlord.buildings.length > 0 ? (
       key={apartment._id}
       value={apartment._id}
     >
-      {apartment.building?.name || "Building"} - Unit{" "}
+      {apartment.buildingInfo?.name ||
+        apartment.building?.name ||
+        "Building"} - Unit{" "}
       {apartment.unit}
     </option>
   ))}
@@ -3362,7 +3401,6 @@ landlord.buildings.length > 0 ? (
    setShowListingForm(true);
 
    fetchLandlordApartments();
-   setLandlordApartments(allApartments);
 
   }}
  >
