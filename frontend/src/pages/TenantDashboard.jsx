@@ -11,6 +11,7 @@ import {
 } from "@chakra-ui/react";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
+import axios from "axios";
 
 const TenantDashboard = () => {
   const navigate = useNavigate();
@@ -172,6 +173,19 @@ const [submittingMaintenance, setSubmittingMaintenance] = useState(false);
     fetchMyReview();
     fetchBuildingReviews();
   }, [tenant]);
+
+  // =========================================================
+  // Payment
+  // =========================================================
+    const pay = async () => {
+        try {
+            const { data } = await axios.post('http://localhost:5001/api/payment', { amount: tenant.apartment.rent , orderId: 1, tenantId: tenant._id });
+            window.location.href = data.bkash_URL
+        } catch (error) {
+            console.error("Payment error:", error);
+            console.log("Server response:", error.response?.data);
+        }
+    }
 
   // =========================================================
   // LOGOUT
@@ -918,6 +932,12 @@ Submit Maintenance Request
                   loadingText="Submitting..."
                 >
                   Submit Complaint
+                </Button>
+                <Button
+                  colorPalette="green"
+                  onClick={pay}
+                >
+                  Pay with bKash
                 </Button>
               </VStack>
             </form>

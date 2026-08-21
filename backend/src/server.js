@@ -15,7 +15,7 @@ import dotenv from 'dotenv';
 import legalDocumentRoutes from './routes/legalDocumentRoute.js';
 import complaintRoutes from './routes/complaintRoute.js';
 import reviewRoutes from "./routes/reviewRoute.js";
-
+import paymentRoutes from './routes/paymentRoutes.js';
 import maintenanceRoutes from './routes/maintenanceRoutes.js';
 
 dotenv.config();
@@ -38,6 +38,7 @@ app.use("/api/expenses", expenseRoutes);
 app.use("/api/documents", legalDocumentRoutes);
 app.use("/api/complaints", complaintRoutes);
 app.use("/api/reviews", reviewRoutes);
+app.use("/api/payment", paymentRoutes);
 
 app.use("/api/maintenance", maintenanceRoutes);
 
