@@ -4,32 +4,10 @@ import Tenant from "../models/tenant.js";
 import Building from "../models/building.js";
 
 
-// --------------------------------------------------
-// Generic notification creator
-// --------------------------------------------------
-
-export async function createNotification({
-    recipient,
-    recipientModel,
-    type,
-    title,
-    message,
-    relatedId = null,
-    month = null
-}) {
+export async function createNotification({recipient, recipientModel, type, title, message, relatedId = null, month = null}) {
     try {
-        const notification = await Notification.create({
-            recipient,
-            recipientModel,
-            type,
-            title,
-            message,
-            relatedId,
-            month
-        });
-
+        const notification = await Notification.create({recipient, recipientModel, type, title, message, relatedId, month});
         return notification;
-
     } catch (error) {
         console.error("Notification creation error:", error);
         throw error;
@@ -37,43 +15,22 @@ export async function createNotification({
 }
 
 
-// --------------------------------------------------
-// Monthly rent notifications
-// --------------------------------------------------
-
 export async function createMonthlyRentNotifications() {
     try {
         const now = new Date();
-
         const year = now.getFullYear();
-        const monthNumber = String(
-            now.getMonth() + 1
-        ).padStart(2, "0");
-
+        const monthNumber = String( now.getMonth() + 1).padStart(2, "0"); //Zero-padded month number
         const currentMonth = `${year}-${monthNumber}`;
-
-        const apartments = await Apartment.find({
-            isOccupied: true,
-            tenant: { $ne: null }
-        });
-
+        const apartments = await Apartment.find({isOccupied: true, tenant: { $ne: null }});
         let createdCount = 0;
 
+
         for (const apartment of apartments) {
+            const existingNotification = await Notification.findOne({recipient: apartment.tenant, recipientModel: "Tenant", type: "rent_due", month: currentMonth});
 
-            // Prevent duplicate notification
-            const existingNotification =
-                await Notification.findOne({
-                    recipient: apartment.tenant,
-                    recipientModel: "Tenant",
-                    type: "rent_due",
-                    month: currentMonth
-                });
-
-            if (existingNotification) {
+            if (existingNotification) { // Avoid duplicate notification
                 continue;
             }
-
             await createNotification({
                 recipient: apartment.tenant,
                 recipientModel: "Tenant",
@@ -88,41 +45,22 @@ export async function createMonthlyRentNotifications() {
                 relatedId: apartment._id,
                 month: currentMonth
             });
-
             createdCount++;
         }
-
-        console.log(
-            `${createdCount} rent notifications created for ${currentMonth}`
-        );
-
+        console.log(`${createdCount} rent notifications created for ${currentMonth}`);
         return createdCount;
 
     } catch (error) {
-        console.error(
-            "Monthly rent notification error:",
-            error
-        );
-
+        console.error("Monthly rent notification error:", error);
         throw error;
     }
 }
 
 
-// --------------------------------------------------
-// Announcement notification
-// --------------------------------------------------
-
-export async function notifyTenantsAboutAnnouncement(
-    announcement
-) {
+export async function notifyTenantsAboutAnnouncement(announcement) {
     try {
-        const tenants = await Tenant.find({
-            building: announcement.buildingId
-        });
-
+        const tenants = await Tenant.find({building: announcement.buildingId});
         for (const tenant of tenants) {
-
             await createNotification({
                 recipient: tenant._id,
                 recipientModel: "Tenant",
@@ -132,35 +70,21 @@ export async function notifyTenantsAboutAnnouncement(
                 relatedId: announcement._id
             });
         }
-
         return tenants.length;
 
     } catch (error) {
-        console.error(
-            "Announcement notification error:",
-            error
-        );
-
+        console.error( "Announcement notification error:", error);
         throw error;
     }
 }
 
 
-// --------------------------------------------------
-// Rent paid notification
-// --------------------------------------------------
-
-export async function notifyLandlordAboutRentPayment(
-    payment
-) {
+export async function notifyLandlordAboutRentPayment(payment) {
     try {
-        const tenant = await Tenant.findById(payment.userId)
-            .populate("building");
-
+        const tenant = await Tenant.findById(payment.userId) .populate("building");
         if (!tenant) {
             throw new Error("Tenant not found");
         }
-
         if (!tenant.building || !tenant.building.owner) {
             throw new Error(
                 "Tenant's building or landlord not found"
@@ -168,7 +92,6 @@ export async function notifyLandlordAboutRentPayment(
         }
 
         const landlordId = tenant.building.owner;
-
         await createNotification({
             recipient: landlordId,
             recipientModel: "Landlord",
@@ -180,41 +103,23 @@ export async function notifyLandlordAboutRentPayment(
         });
 
     } catch (error) {
-        console.error(
-            "Rent payment notification error:",
-            error
-        );
-
+        console.error( "Rent payment notification error:", error );
         throw error;
     }
 }
 
 
-// --------------------------------------------------
-// Complaint notification
-// --------------------------------------------------
-
-export async function notifyLandlordAboutComplaint(
-    complaint
-) {
+export async function notifyLandlordAboutComplaint(complaint) {
     try {
-
-        const tenant = await Tenant.findById(
-            complaint.tenant
-        );
-
+        const tenant = await Tenant.findById(complaint.tenant);
         if (!tenant) {
             throw new Error("Tenant not found");
         }
 
-        const building = await Building.findById(
-            complaint.building
-        );
+        const building = await Building.findById(complaint.building);
 
         if (!building || !building.owner) {
-            throw new Error(
-                "Building or landlord not found"
-            );
+            throw new Error( "Building or landlord not found");
         }
 
         await createNotification({
@@ -230,33 +135,18 @@ export async function notifyLandlordAboutComplaint(
         });
 
     } catch (error) {
-        console.error(
-            "Complaint notification error:",
-            error
-        );
-
+        console.error("Complaint notification error:", error);
         throw error;
     }
 }
 
 
-// --------------------------------------------------
-// Maintenance notification
-// --------------------------------------------------
-
-export async function notifyLandlordAboutMaintenance(
-    maintenance
-) {
+export async function notifyLandlordAboutMaintenance(maintenance) {
     try {
-
-        const tenant = await Tenant.findById(
-            maintenance.tenant
-        );
-
+        const tenant = await Tenant.findById(maintenance.tenant);
         if (!tenant) {
             throw new Error("Tenant not found");
         }
-
         await createNotification({
             recipient: maintenance.landlord,
             recipientModel: "Landlord",
@@ -270,11 +160,7 @@ export async function notifyLandlordAboutMaintenance(
         });
 
     } catch (error) {
-        console.error(
-            "Maintenance notification error:",
-            error
-        );
-
+        console.error( "Maintenance notification error:", error);
         throw error;
     }
 }
