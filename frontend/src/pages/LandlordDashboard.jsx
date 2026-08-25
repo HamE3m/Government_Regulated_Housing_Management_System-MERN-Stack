@@ -2923,6 +2923,38 @@ landlord.buildings.length > 0 ? (
   Apartment Capacity:{" "}
   {building.total_apartments}
  </Text>
+ {building.latitude !== null &&
+ building.latitude !== undefined &&
+ building.longitude !== null &&
+ building.longitude !== undefined ? (
+    <>
+        <Text color="gray.600">
+            Latitude: {building.latitude}
+        </Text>
+
+        <Text color="gray.600">
+            Longitude: {building.longitude}
+        </Text>
+
+        <Button
+            mt={3}
+            size="sm"
+            colorPalette="blue"
+            onClick={() => {
+                window.open(
+                    `https://www.openstreetmap.org/?mlat=${building.latitude}&mlon=${building.longitude}#map=18/${building.latitude}/${building.longitude}`,
+                    "_blank"
+                );
+            }}
+        >
+            View Location on Map
+        </Button>
+    </>
+) : (
+    <Text color="gray.500">
+        Location coordinates not available
+    </Text>
+)}
 
 </Box>
 
