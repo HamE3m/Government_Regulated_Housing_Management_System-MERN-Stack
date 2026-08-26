@@ -46,7 +46,7 @@ const HomePage = () => {
 
     const [filters, setFilters] = useState(initialFilters);
 
-    // NEW: Building review states
+    //  Building review states
     const [buildingReviews, setBuildingReviews] = useState({});
     const [reviewsLoading, setReviewsLoading] = useState(false);
 
